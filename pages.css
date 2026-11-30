@@ -1,0 +1,298 @@
+/* Minimal Apple-style refinements for the standalone SIM LAB static showcase. */
+.pages-course-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted, #6e6e73);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pages-progress {
+  font-size: 13px;
+  color: var(--muted, #6e6e73);
+}
+
+/* Ch 3 Planning Sandbox Card */
+.pg-card {
+  background: #f5f5f7;
+  border: 1px solid rgba(29, 29, 31, 0.08);
+  border-radius: 18px;
+  overflow: hidden;
+}
+
+.pg-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(29, 29, 31, 0.06);
+}
+
+.pg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pg-chips button,
+.pg-actions button {
+  padding: 6px 13px;
+  border-radius: 980px;
+  border: 1px solid rgba(29, 29, 31, 0.12);
+  background: #ffffff;
+  color: #1d1d1f;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.pg-chips button.active {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+
+.pg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.pg-actions button.primary {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+
+.pg-canvas-box {
+  position: relative;
+  background: #f5f5f7;
+  padding: 14px 16px 8px;
+}
+
+.pg-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 10 / 7;
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid rgba(29, 29, 31, 0.06);
+}
+
+.pg-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px 14px;
+  font-size: 13px;
+  color: #424245;
+}
+
+/* Ch 4 Real PX4 3D Mission Stage & 3-File Engineering Code Viewer */
+.ms-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: 16px;
+  background: #ffffff;
+  border: 1px solid rgba(29, 29, 31, 0.08);
+  border-radius: 18px;
+  padding: 16px;
+}
+
+@media (max-width: 920px) {
+  .ms-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ms-left {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ms-file-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ms-file-tabs button {
+  padding: 5px 12px;
+  border-radius: 980px;
+  border: 1px solid rgba(29, 29, 31, 0.12);
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-size: 12.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  cursor: pointer;
+}
+
+.ms-file-tabs button.active {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+
+.ms-code {
+  margin: 0;
+  padding: 12px 14px;
+  background: #f5f5f7;
+  border: 1px solid rgba(29, 29, 31, 0.08);
+  border-radius: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1d1d1f;
+  height: 360px;
+  overflow: auto;
+  white-space: pre;
+}
+
+.ms-run-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ms-run-row button {
+  padding: 8px 16px;
+  border-radius: 980px;
+  border: 1px solid rgba(29, 29, 31, 0.12);
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-size: 13.5px;
+  cursor: pointer;
+}
+
+.ms-run-row button.primary {
+  background: #0071e3;
+  border-color: #0071e3;
+  color: #ffffff;
+}
+
+.ms-run-row button.active {
+  background: #1d1d1f;
+  border-color: #1d1d1f;
+  color: #ffffff;
+}
+
+.ms-right {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.ms-stage {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f5f5f7;
+  border: 1px solid rgba(29, 29, 31, 0.08);
+}
+
+.ms-status {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  padding: 6px 12px;
+  border-radius: 980px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  font-size: 12.5px;
+  color: #1d1d1f;
+  pointer-events: none;
+}
+
+.ms-cams {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 980px;
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(29, 29, 31, 0.08);
+}
+
+.ms-cams button {
+  border: 0;
+  background: transparent;
+  padding: 5px 12px;
+  border-radius: 980px;
+  font-size: 12.5px;
+  color: #6e6e73;
+  cursor: pointer;
+}
+
+.ms-cams button.active {
+  background: #ffffff;
+  color: #1d1d1f;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.ms-telemetry {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: #6e6e73;
+  padding: 2px 4px;
+}
+
+.ms-telemetry b {
+  color: #1d1d1f;
+  font-weight: 600;
+}
+
+.ms-plot {
+  width: 100%;
+  height: 112px;
+  border-radius: 12px;
+  display: block;
+  background: #f5f5f7;
+}
+
+.ms-logs {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 12px 14px;
+  background: #f5f5f7;
+  border-radius: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #1d1d1f;
+  max-height: 150px;
+  overflow: auto;
+}
+
+.ms-metrics {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  font-size: 13.5px;
+  color: #424245;
+  padding-top: 2px;
+}
+
+.ms-metrics b {
+  color: #1d1d1f;
+}

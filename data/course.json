@@ -1,0 +1,130 @@
+{
+  "id": "uav-zero-to-mission",
+  "pages": [
+    {
+      "id": "uav-hardware",
+      "title": "一、硬件的简单介绍",
+      "blocks": [
+        {
+          "id": "uav-hw-intro",
+          "text": "## 一架四旋翼靠什么飞起来？\n\n和固定翼飞机不同，四旋翼没有任何机翼舵面，所有的上下、前后、左右和转向动作，完全来自 **4 个无刷电机的转速组合**。\n\n把整架无人机按信号和能量流拆开，核心就 4 层：\n\n1. **能源层（动力电池）**：为电调、电机和飞控供电。\n2. **感知与决策层（PX4 飞控板 + GPS/测距）**：飞控内置陀螺仪（IMU）与气压计，高频测量机身倾斜角度与高度变化，算出每个电机该给多大推力。\n3. **执行驱动层（四合一电调 ESC + 无刷电机）**：电调把飞控发出的控制信号放大成三相电流，毫秒级调节电机转速。\n4. **气动与结构层（碳纤维机架 + 正反螺旋桨）**：相邻两只桨一顺一逆（CW / CCW）抵消机身自旋；需要前进或平移时，不是靠“往后吹风”，而是**让一侧电机加速使机身倾斜，把竖直升力斜着分出水平拉力**。",
+          "type": "markdown"
+        },
+        {
+          "id": "uav-hw-3d",
+          "type": "interactive",
+          "scene": "quadrotor-hardware",
+          "title": "四旋翼运动受力与结构拆解"
+        }
+      ]
+    },
+    {
+      "id": "uav-software",
+      "title": "二、软件的初始理解",
+      "blocks": [
+        {
+          "id": "uav-sw-coord",
+          "text": "## 坐标系与串级控制：软件在背后做什么？\n\n写无人机程序最容易绕晕的两件事，一是**坐标系**，二是**控制分层**。\n\n### 1. 两个坐标系：世界 NED 与机体 FRD\n\n- **世界本地系 NED（北 `x`、东 `y`、下 `z`）**：固定在地面不动，用来说明“目标点在场地里的哪里”。航空飞控习惯用右手定则，拇指指北、食指指东时，中指自然朝下，所以 PX4 底层里 `z = -2.0 m` 表示离地高 `2.0 m`（本课程 Python 接口已帮你换算成向上为正的 `altitude`）。\n- **机体坐标系（前、右、下）**：焊死在飞机身上跟着转动。一旦飞机偏航转了 90°，“机体的前方”就指向了正东而不是正北。\n\n### 2. 为什么不能一步到位？——串级控制闭环\n\n你的 Python 任务代码属于**高层任务层**，只负责下发位置目标；而 PX4 内部以每秒数百次的频率持续运行四层串级闭环：\n\n**位置误差 → 期望速度 → 期望倾角（横滚/俯仰） → 电机转速差 → IMU/EKF2 测出新状态并反馈**。\n\n所以发出 `goto(2, 0, 2)` 后，飞机先低头（负俯仰）加速，快到目标前再主动仰头（正俯仰）刹车，最后在目标附近稳定收敛。在下面拨动姿态和参数，直接看清这两个过程。",
+          "type": "markdown"
+        },
+        {
+          "id": "uav-sw-3d",
+          "type": "interactive",
+          "scene": "quadrotor-control",
+          "title": "双坐标系推力分解与串级闭环响应"
+        },
+        {
+          "id": "uav-sw-sandbox-note",
+          "text": "### 可选试飞观察\n\n如果你想亲眼看一次真实 PX4 容器里的起飞、切换 `OFFBOARD`、前飞和着陆状态变化，可以点下方试飞观察（无需提交）。",
+          "type": "markdown"
+        },
+        {
+          "id": "uav-sw-sandbox",
+          "code": "def mission(drone):\n    drone.takeoff(2.0)\n    drone.goto(2.0, 0.0, 2.0, hold=1.5)\n    drone.goto(0.0, 0.0, 2.0, hold=1.0)\n    drone.land()\n",
+          "type": "flight",
+          "title": "PX4 闭环起降观察沙盒",
+          "allow_submit": false,
+          "environment_id": "a1389042d9ab4096a73e4b1e47c67586"
+        }
+      ]
+    },
+    {
+      "id": "uav-avoidance",
+      "title": "三、避障的算法与控制流",
+      "blocks": [
+        {
+          "id": "uav-av-text",
+          "text": "## 从“知道有障碍”到“稳稳绕过去”\n\n场地里有障碍物时，直接 `goto(终点)` 会一头撞上去。一套完整的自主绕障软件分为**算法规划**和**任务控制流**两半：\n\n### 1. 避障规划的三个核心步骤\n\n1. **障碍物安全膨胀（C-Space）**：无人机有桨叶半径，飞控跟踪航点也有约 0.2~0.3 m 惯性误差。规划前必须把所有障碍物向外扩大一圈安全边距，把“有体积的飞机”简化成“在膨胀后自由空间里找路的质点”。\n2. **路径搜索（全局 vs 局部）**：像 VFH、DWA 这类只看眼前的局部避障法，遇到 U 形墙容易钻进死胡同卡死；在已知地图下，常用 **A* / Dijkstra / RRT*** 搜出全局无碰撞路径。\n3. **视线剪枝（关键航点提取）**：栅格搜出的路径有几十个锯齿小点，直接喂给飞控会走走停停。只要起点和远点之间的连线不碰膨胀障碍，就可以删掉中间冗余点，只留几个干净的关键转折点。\n\n### 2. 自主飞行软件的控制流（Control Flow）\n\n算完路径只是第一步，工程代码必须按清晰的状态机顺序组织：\n\n```text\n读取 map.json ─▶ 障碍膨胀 + A* 规划与剪枝 ─▶ 若无解则在地面直接中止\n                                                    │ 有解\n                                                    ▼\n降落上锁 ◀─ 沿安全通道返航 ◀─ 目标点悬停采样 ◀─ 解锁爬升 ─▶ 逐段 goto 跟踪\n```\n\n下面的交互实验区可以自由切换不同避障算法和 U 形陷阱场景，直观观察搜索过程与局部陷阱（纯观察体验，无需提交）。",
+          "type": "markdown"
+        },
+        {
+          "id": "uav-av-planning",
+          "seed": 42,
+          "type": "planning",
+          "scene": "trap",
+          "title": "避障算法对比体验（全局 A* 与局部陷阱）",
+          "params": {},
+          "algorithm": "astar",
+          "allow_submit": false,
+          "environment_id": "861f0ebcb4874a7cb4c060626aba1ff5",
+          "editable_params": [
+            "resolution",
+            "heuristic"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "uav-mission",
+      "title": "四、完整的任务：自主绕障飞行",
+      "blocks": [
+        {
+          "id": "uav-ms-text",
+          "text": "## 把前面三部分串成一次完整飞行\n\n这是本课程唯一需要提交的综合任务。场地中起点为 `(0, 0)`，目标区在 `(N=5.6 m, E=1.2 m, 高 2.0 m)`，中间有两道交错障碍墙。\n\n工程代码已按真实团队规范拆为三个文件（点开实验后点击 **编辑程序** 查看）：\n\n- `map.json`：起点、终点、飞行高度、安全膨胀边距与两道障碍块的精确坐标。\n- `planner.py`：在膨胀自由空间内运行栅格 **A* 搜索** 并做**视线剪枝**，输出最少转折航点。\n- `main.py`：实现完整任务状态机控制流（读取地图 → 规划路径 → 解锁起飞 → 逐段跟踪并打印各点实测误差 → 目标悬停 → 沿安全航线返航降落）。\n\n### 完成要求\n\n1. 启动实验，先切到三维画面右上角的 **俯视** 视角观察障碍布局，运行一次起始工程，看懂实测轨迹与膨胀边距的关系。\n2. 尝试调整 `safety_margin`、优化 `planner.py` 的网格分辨率或转折策略（或调整 `main.py` 航点驻留逻辑），在**零碰撞、保持安全净空**的前提下缩短总航程并降低到位误差。\n3. 落地后点击顶部 **交给老师**，选择最满意的一次运行记录并写清你的规划思路与实测净空/误差分析。",
+          "type": "markdown"
+        },
+        {
+          "id": "uav-ms-lab",
+          "code": "import json\nimport math\nfrom pathlib import Path\nfrom planner import plan_path\n\ndef mission(drone):\n    # 1. 读取地图并计算去程与返程的无碰撞关键航点\n    cfg = json.loads(Path('map.json').read_text(encoding='utf-8'))\n    alt = cfg['altitude']\n    outbound = plan_path(cfg)\n    inbound = list(reversed(outbound[:-1]))\n    print(f'规划完成：去程 {len(outbound) - 1} 段 -> {outbound}')\n\n    # 2. 状态机：解锁起飞 -> 逐段跟踪去程 -> 目标悬停 -> 沿安全航线返航 -> 降落\n    drone.takeoff(alt)\n    for i, (n, e) in enumerate(outbound[1:], start=1):\n        st = drone.goto(n, e, alt, hold=0.6)\n        p = st['position']\n        err = math.hypot(p['x'] - n, p['y'] - e)\n        print(f'去程航点 {i}: 目标({n:.2f}, {e:.2f}) 实测({p[\"x\"]:.2f}, {p[\"y\"]:.2f}) 误差 {err:.2f}m')\n\n    drone.hold(1.0)\n    print('到达目标区，开始沿安全通道返航')\n    for i, (n, e) in enumerate(inbound, start=1):\n        st = drone.goto(n, e, alt, hold=0.4)\n        p = st['position']\n        print(f'返航航点 {i}: 实测({p[\"x\"]:.2f}, {p[\"y\"]:.2f})')\n\n    drone.land()\n    print('自主绕障任务全部完成')\n",
+          "goal": {
+            "x": 5.6,
+            "y": 1.2,
+            "altitude": 2.0
+          },
+          "type": "flight",
+          "title": "自主绕障飞行完整任务（3 文件工程）",
+          "obstacles": [
+            {
+              "h": 3.5,
+              "x": 2.0,
+              "y": 0.2,
+              "sx": 0.9,
+              "sy": 2.2
+            },
+            {
+              "h": 3.5,
+              "x": 4.0,
+              "y": 1.8,
+              "sx": 0.9,
+              "sy": 2.0
+            }
+          ],
+          "program_id": "fc9de1708230debddd7b57cfc67820a3109563704482d7337d052f12ad35071e",
+          "allow_submit": true,
+          "environment_id": "a1389042d9ab4096a73e4b1e47c67586",
+          "project": {
+            "entry": "main.py",
+            "files": {
+              "main.py": "import json\nimport math\nfrom pathlib import Path\nfrom planner import plan_path\n\ndef mission(drone):\n    # 1. 读取地图并计算去程与返程的无碰撞关键航点\n    cfg = json.loads(Path('map.json').read_text(encoding='utf-8'))\n    alt = cfg['altitude']\n    outbound = plan_path(cfg)\n    inbound = list(reversed(outbound[:-1]))\n    print(f'规划完成：去程 {len(outbound) - 1} 段 -> {outbound}')\n\n    # 2. 状态机：解锁起飞 -> 逐段跟踪去程 -> 目标悬停 -> 沿安全航线返航 -> 降落\n    drone.takeoff(alt)\n    for i, (n, e) in enumerate(outbound[1:], start=1):\n        st = drone.goto(n, e, alt, hold=0.6)\n        p = st['position']\n        err = math.hypot(p['x'] - n, p['y'] - e)\n        print(f'去程航点 {i}: 目标({n:.2f}, {e:.2f}) 实测({p[\"x\"]:.2f}, {p[\"y\"]:.2f}) 误差 {err:.2f}m')\n\n    drone.hold(1.0)\n    print('到达目标区，开始沿安全通道返航')\n    for i, (n, e) in enumerate(inbound, start=1):\n        st = drone.goto(n, e, alt, hold=0.4)\n        p = st['position']\n        print(f'返航航点 {i}: 实测({p[\"x\"]:.2f}, {p[\"y\"]:.2f})')\n\n    drone.land()\n    print('自主绕障任务全部完成')\n",
+              "map.json": "{\n  \"altitude\": 2.0,\n  \"start\": [\n    0.0,\n    0.0\n  ],\n  \"goal\": [\n    5.6,\n    1.2\n  ],\n  \"safety_margin\": 0.65,\n  \"bounds\": {\n    \"x_min\": -1.5,\n    \"x_max\": 7.5,\n    \"y_min\": -3.0,\n    \"y_max\": 4.0\n  },\n  \"obstacles\": [\n    {\n      \"x\": 2.0,\n      \"y\": 0.2,\n      \"sx\": 0.9,\n      \"sy\": 2.2,\n      \"h\": 3.5\n    },\n    {\n      \"x\": 4.0,\n      \"y\": 1.8,\n      \"sx\": 0.9,\n      \"sy\": 2.0,\n      \"h\": 3.5\n    }\n  ]\n}\n",
+              "planner.py": "import heapq\nimport math\n\ndef _blocked(x, y, obstacles, margin):\n    for o in obstacles:\n        if abs(x - o['x']) <= o['sx'] * 0.5 + margin and abs(y - o['y']) <= o['sy'] * 0.5 + margin:\n            return True\n    return False\n\ndef _line_clear(a, b, obstacles, margin, step=0.15):\n    dist = math.hypot(b[0] - a[0], b[1] - a[1])\n    n = max(1, int(dist / step))\n    for i in range(n + 1):\n        t = i / n\n        if _blocked(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, obstacles, margin):\n            return False\n    return True\n\ndef plan_path(cfg, resolution=0.4):\n    \"\"\"在膨胀后的自由空间执行栅格 A* 搜索，并用视线剪枝提取关键航点。\"\"\"\n    b = cfg['bounds']\n    obs = cfg['obstacles']\n    margin = cfg['safety_margin']\n    cols = int(round((b['x_max'] - b['x_min']) / resolution)) + 1\n    rows = int(round((b['y_max'] - b['y_min']) / resolution)) + 1\n\n    def to_grid(pt):\n        return (\n            max(0, min(cols - 1, int(round((pt[0] - b['x_min']) / resolution)))),\n            max(0, min(rows - 1, int(round((pt[1] - b['y_min']) / resolution)))),\n        )\n\n    def to_world(cell):\n        return (round(b['x_min'] + cell[0] * resolution, 2), round(b['y_min'] + cell[1] * resolution, 2))\n\n    start_c = to_grid(cfg['start'])\n    goal_c = to_grid(cfg['goal'])\n    open_q = [(0.0, start_c)]\n    came = {start_c: None}\n    cost = {start_c: 0.0}\n    dirs = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1)]\n\n    while open_q:\n        _, cur = heapq.heappop(open_q)\n        if cur == goal_c:\n            break\n        for dx, dy in dirs:\n            nx, ny = cur[0] + dx, cur[1] + dy\n            if not (0 <= nx < cols and 0 <= ny < rows):\n                continue\n            wx, wy = to_world((nx, ny))\n            if (nx, ny) != goal_c and _blocked(wx, wy, obs, margin):\n                continue\n            step_cost = math.hypot(dx, dy) * resolution\n            nc = cost[cur] + step_cost\n            if (nx, ny) not in cost or nc < cost[(nx, ny)]:\n                cost[(nx, ny)] = nc\n                came[(nx, ny)] = cur\n                h = math.hypot(goal_c[0] - nx, goal_c[1] - ny) * resolution\n                heapq.heappush(open_q, (nc + h, (nx, ny)))\n\n    if goal_c not in came:\n        raise RuntimeError('当前安全膨胀半径下找不到无碰撞路径')\n    raw = []\n    node = goal_c\n    while node is not None:\n        raw.append(to_world(node))\n        node = came[node]\n    raw.reverse()\n    raw[0] = tuple(cfg['start'])\n    raw[-1] = tuple(cfg['goal'])\n\n    # 视线剪枝：把密集栅格折线简化为最少的关键转折航点\n    pruned = [raw[0]]\n    idx = 0\n    while idx < len(raw) - 1:\n        furthest = idx + 1\n        for j in range(len(raw) - 1, idx, -1):\n            if _line_clear(raw[idx], raw[j], obs, margin):\n                furthest = j\n                break\n        pruned.append(raw[furthest])\n        idx = furthest\n    return pruned\n"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "title": "无人机团队零基础入门：从硬件原理到自主绕障飞行",
+  "revision": 2,
+  "description": ""
+}

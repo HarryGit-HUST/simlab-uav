@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SIM LAB · 无人机团队零基础入门</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230071e3'/><circle cx='16' cy='16' r='6' fill='none' stroke='white' stroke-width='2.5'/></svg>">
+  <link rel="stylesheet" href="./static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="./static/courses.css">
+  <link rel="stylesheet" href="./static/classroom-v2.css">
+  <link rel="stylesheet" href="./pages.css">
+  <script src="./static/vendor/marked.umd.js" defer></script>
+  <script src="./static/vendor/purify.min.js" defer></script>
+  <script src="./static/vendor/katex/katex.min.js" defer></script>
+  <script src="./static/vendor/katex/auto-render.min.js" defer></script>
+  <script type="module" src="./pages-app.mjs"></script>
+</head>
+<body class="student-view v2-course">
+  <header class="topbar">
+    <div class="course-brand">
+      <button id="mobile-course-nav" class="mobile-nav" aria-label="课程目录">目录</button>
+      <a class="brand" href="#uav-hardware">SIM LAB</a>
+      <span id="course-title-label" class="pages-course-title">无人机团队零基础入门</span>
+    </div>
+    <div class="course-actions">
+      <span id="page-progress-top" class="pages-progress"></span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="course-nav" aria-label="课程目录">
+      <div class="nav-head"><h2>目录</h2></div>
+      <div id="page-list"></div>
+    </aside>
+
+    <article class="lesson" aria-label="当前课页">
+      <header class="lesson-head">
+        <span id="lesson-index" class="lesson-index"></span>
+        <h1 id="page-heading"></h1>
+      </header>
+      <div id="blocks"></div>
+      <footer class="lesson-foot">
+        <button id="previous-page">上一课</button>
+        <span id="page-progress"></span>
+        <button id="next-page" class="primary">下一课</button>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
