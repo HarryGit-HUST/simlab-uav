@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SIM LAB · 避障与运动规划</title>
+  <link rel="stylesheet" href="./pages.css">
+  <style>
+    body { margin: 0; padding: 12px; background: #ffffff; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import { mountPlanningSandbox } from './pages-planning.mjs';
+    const host = document.getElementById('root');
+    let dispose = null;
+    addEventListener('message', (e) => {
+      if (e.origin !== location.origin) return;
+      if (e.data?.type === 'lesson.enter') {
+        if (dispose) dispose();
+        host.replaceChildren();
+        dispose = mountPlanningSandbox(host, e.data.access?.block || { algorithm: 'astar', scene: 'trap', seed: 42 });
+        parent.postMessage({ type: 'lesson.connected' }, location.origin);
+      } else if (e.data?.type === 'lesson.dispose') {
+        if (dispose) dispose();
+      }
+    });
+    parent.postMessage({ type: 'lesson.ready' }, location.origin);
+  </script>
+</body>
+</html>

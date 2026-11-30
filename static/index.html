@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SIM LAB · 机械臂控制</title>
+<link rel="stylesheet" href="/static/experiment.css"></head><body>
+<header><div class="arm-brand"><a href="/home">SIM LAB</a><h1>机械臂控制</h1></div><span id="connection">尚未连接</span></header>
+<main><aside>
+<div id="launch"><button id="new-teacher" class="primary">创建教师演示</button><button id="new-student">创建学生实验</button></div>
+<div id="session-panel" hidden><div id="session-id"></div><div><button id="share" hidden>复制只读观察链接</button><button id="delete-session">结束并回收</button><button id="leave" hidden>离开观察</button></div>
+<div id="teacher-panel"><div class="section-label">教师演示参数</div>
+<label>关节一目标 <output id="a-value">0°</output><input id="a" type="range" min="-126" max="126" value="0"></label>
+<label>关节二目标 <output id="b-value">0°</output><input id="b" type="range" min="-126" max="126" value="0"></label>
+<label>控制刚度 Kp <output id="kp-value">25</output><input id="kp" type="range" min="1" max="80" value="25"></label>
+<label>控制阻尼 Kd <output id="kd-value">3</output><input id="kd" type="range" min="0.1" max="15" step="0.1" value="3"></label>
+<label>重力 m/s² <output id="gravity-value">9.81</output><input id="gravity" type="range" min="0" max="20" step="0.1" value="9.81"></label>
+<div id="draft" class="guide">参数尚未修改</div><button id="apply" data-control class="primary">应用参数</button><button id="wave" data-control>连续动作</button><div id="applied">等待服务器参数</div></div>
+<div id="student-panel" hidden><a id="arm-code-login" hidden>登录后运行 Python</a><div id="code-tools"><div class="section-label">Python</div><p class="guide">返回两个关节力矩（Nm）· 单次 45 秒</p><label class="python-upload">上传 Python<input id="file" type="file" accept=".py"></label><textarea id="code" aria-label="Python 代码" spellcheck="false"></textarea><button id="example-hold">保持姿态</button><button id="example-wave">正弦跟踪</button><br><button id="run-code" data-control class="primary" aria-label="上传并运行">运行</button><button id="stop-code" data-control aria-label="停止代码">停止</button><div id="job-status">尚未运行</div></div></div>
+<div><button id="pause" data-control>继续</button><button id="reset" data-control>复位</button></div>
+<div id="telemetry"><section id="chart-panel"><div class="section-label">关节角度</div><canvas id="plot" width="700" height="240" aria-label="关节角度随仿真时间的变化"></canvas><p id="plot-legend" class="guide">蓝：关节一 · 橙：关节二 · 虚线：目标</p></section><section id="log-panel"><div class="section-label">运行输出</div><pre id="logs"></pre></section></div>
+</div><p id="notice" role="status"></p><p id="error" role="alert"></p>
+</aside><section id="view"><div id="status">尚未开始实验</div></section></main>
+<script type="module" src="/static/app.js"></script></body></html>

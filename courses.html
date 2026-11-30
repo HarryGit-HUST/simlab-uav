@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SIM LAB · 课程</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230071e3'/><circle cx='16' cy='16' r='6' fill='none' stroke='white' stroke-width='2.5'/></svg>">
+  <link rel="stylesheet" href="./static/vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="./static/courses.css">
+  <link rel="stylesheet" href="./static/classroom-v2.css">
+  <script src="./static-api.js"></script>
+  <script defer src="./static/vendor/marked.umd.js"></script>
+  <script defer src="./static/vendor/purify.min.js"></script>
+  <script defer src="./static/vendor/katex/katex.min.js"></script>
+  <script defer src="./static/vendor/katex/auto-render.min.js"></script>
+  <script type="module" src="./static/courses.js"></script>
+</head>
+<body class="loading">
+<header class="topbar">
+  <a class="brand" href="./">SIM LAB</a>
+  <nav id="mode-switch" class="mode-switch" aria-label="工作模式"><button id="edit-mode" aria-label="教师编辑" class="selected">备课</button><button id="learn-mode" aria-label="学生预览">学生视图</button></nav>
+  <div class="top-actions"><button id="mobile-course-nav" class="v2-nav" hidden>目录</button><button id="submit-flight-v2" class="primary" hidden>交给老师</button><button id="exit-lab" hidden>退出实验</button><span id="course-role" class="role-pill"></span><a id="role-home" href="./">返回首页</a></div>
+</header>
+<div class="workspace">
+  <aside class="course-nav">
+    <label class="sr-only" for="course-select">选择课程</label><select id="course-select"></select>
+    <div class="nav-section"><span>目录</span><span id="page-count"></span></div>
+    <div id="page-list" role="list" aria-label="课程目录"></div>
+    <button id="add-page" class="nav-add">＋ 添加页面</button>
+  </aside>
+  <main>
+    <div class="course-toolbar"><h1 id="course-heading"></h1><div class="course-actions"><span id="save-status" role="status"></span><button id="copy-course" aria-label="复制并编辑">复制课程</button><button id="save-course" class="primary" aria-label="保存课程">保存</button><button id="reload-course" hidden>导出草稿并载入最新</button><button id="publish-course" class="primary" hidden>发布课程</button><button id="share-course" aria-label="发给学生">分享</button><details id="course-more" class="more-menu"><summary aria-label="课程选项">•••</summary><div class="more-items"><button id="course-progress-v2" hidden>报名与验收</button><button id="course-delete-v2" hidden>删除课程</button><button id="course-restore-v2" hidden>恢复课程</button><button id="withdraw-course" hidden>撤回发布</button><button id="new-course" aria-label="创建课程">创建课程</button><button id="open-labs">自由实验 ↗</button><button id="toggle-course-settings">课程设置</button><button id="export-course">导出课程</button><label class="file-button">导入课程<input id="import-markdown-v2" type="file" accept=".md,.zip" hidden><input id="import-course" type="file" accept=".json,application/json"></label></div></details></div></div>
+    <div id="feedback" role="status" hidden></div>
+    <section id="course-settings" class="course-settings" hidden><label>课程名称<input id="course-title" maxlength="100"></label><label>课程简介<input id="course-description" maxlength="800"></label></section>
+    <div class="document-layout">
+      <article class="lesson-document">
+        <div class="lesson-meta"><span id="lesson-index"></span></div>
+        <div class="page-heading"><h2 id="page-heading"></h2><input id="page-title" aria-label="页面名称" maxlength="100" hidden><button id="delete-page" class="subtle" aria-label="删除页面">删除</button></div>
+        <div id="blocks"></div>
+        <details id="add-block-panel" class="add-block-panel"><summary>＋ 添加内容</summary><div id="block-tools"></div></details>
+        <footer class="lesson-footer"><button id="previous-page">← 上一页</button><span id="page-progress"></span><button id="next-page">下一页 →</button></footer>
+      </article>
+      <aside id="inspector" class="inspector" hidden><div class="inspector-title"><span id="inspector-heading">编辑内容</span><button id="close-inspector" aria-label="关闭编辑器">×</button></div><div id="block-editor"></div></aside>
+    </div>
+  </main>
+</div>
+<dialog id="create-dialog"><form id="create-form"><h2>新建课程</h2><label>课程名称<input id="new-title" required maxlength="100" value="我的课程"></label><label>从哪里开始<select id="new-template"><option value="blank">空白课程</option></select></label><div class="dialog-actions"><button id="cancel-create" type="button">取消</button><button type="submit" class="primary" id="confirm-create">创建</button></div></form></dialog>
+<dialog id="environment-dialog"><h2>选择实验环境</h2><div id="environment-options"></div><button id="cancel-environment">取消</button></dialog>
+<dialog id="publish-dialog"><h2>发布课程</h2><label>选课方式<select id="course-visibility"><option value="public">公开选课</option><option value="members">仅限邀请</option></select></label><div class="dialog-actions"><button id="cancel-publish">取消</button><button type="submit" class="primary" id="confirm-publish">发布</button></div></dialog>
+<dialog id="course-invite"><h2>发给学生</h2><strong id="course-join-code"></strong><div class="dialog-actions"><button id="close-invite">关闭</button><button id="copy-course-invite" class="primary">复制邀请</button></div></dialog>
+</body></html>

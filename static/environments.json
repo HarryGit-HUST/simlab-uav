@@ -1,0 +1,47 @@
+[
+  {
+    "id": "arm",
+    "name": "机械臂控制",
+    "description": "Python 编程 · 双关节机械臂",
+    "block_type": "experiment",
+    "supports_code": true,
+    "template": "arm-control-intro",
+    "url": "/",
+    "available": true,
+    "base_id": "mujoco-arm",
+    "source_files": [
+      "physics_process.py",
+      "worker.py"
+    ]
+  },
+  {
+    "id": "navigation",
+    "name": "避障与运动规划",
+    "description": "调参实验 · 查看算法过程与实际运动",
+    "block_type": "planning",
+    "supports_code": false,
+    "template": "planning-intro",
+    "url": "/static/planning/index.html",
+    "available": true,
+    "default_template": true,
+    "base_id": "mujoco-navigation",
+    "source_files": [
+      "navigation_process.py",
+      "navigation_model.py",
+      "static/planning/controller.mjs",
+      "navigation_runner.mjs",
+      "static/planning/core.mjs"
+    ]
+  },
+  {
+    "id": "flight",
+    "name": "PX4 飞控",
+    "description": "起飞、悬停、航点与降落 · 独立容器",
+    "block_type": "flight",
+    "supports_code": true,
+    "template": "px4-flight-intro",
+    "url": "/flight?standalone=1",
+    "available": true,
+    "base_id": "px4-sih-117"
+  }
+]

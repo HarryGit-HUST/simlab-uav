@@ -1,0 +1,158 @@
+{
+  "title": "避障与运动规划：从直觉到系统",
+  "description": "运行、观察、比较：经典二维算法到无人机规划的学习路线。",
+  "pages": [
+    {
+      "id": "planning-1",
+      "title": "势场直觉",
+      "blocks": [
+        {
+          "id": "planning-text-1",
+          "type": "markdown",
+          "text": "## 目标与障碍，怎样共同改变方向？\n\n单步观察合力，再改变排斥系数。\n\n**反应式方法用眼前信息决定下一步。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-1",
+          "type": "planning",
+          "title": "势场直觉",
+          "algorithm": "apf",
+          "scene": "open",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-2",
+      "title": "栅格与方向",
+      "blocks": [
+        {
+          "id": "planning-text-2",
+          "type": "markdown",
+          "text": "## 一个障碍，为何会变成许多排斥向量？\n\n打开局部栅格，调整分辨率；切到 VFH 看直方图。\n\n**VFF 求向量和，VFH 先保留方向分布。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-2",
+          "type": "planning",
+          "title": "栅格与方向",
+          "algorithm": "vff",
+          "scene": "open",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-3",
+      "title": "局部陷阱",
+      "blocks": [
+        {
+          "id": "planning-text-3",
+          "type": "markdown",
+          "text": "## 有路可走，为什么仍停在 U 形里？\n\n运行 VFF、VFH、DWA，观察停止或超时原因。\n\n**局部可行方向不等于通向目标的全局通路。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-3",
+          "type": "planning",
+          "title": "局部陷阱",
+          "algorithm": "vfh",
+          "scene": "trap",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-4",
+      "title": "看见搜索",
+      "blocks": [
+        {
+          "id": "planning-text-4",
+          "type": "markdown",
+          "text": "## 怎样先找到需要暂时远离目标的绕路？\n\n比较启发权重 0 与 1，观察开放集和关闭集。\n\n**全局搜索能跨越局部决策的视野。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-4",
+          "type": "planning",
+          "title": "看见搜索",
+          "algorithm": "astar",
+          "scene": "trap",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-5",
+      "title": "随机探索",
+      "blocks": [
+        {
+          "id": "planning-text-5",
+          "type": "markdown",
+          "text": "## 随机树怎样发现绕过遮挡的通路？\n\n单步查看采样、最近节点、碰撞拒绝；换固定种子。\n\n**随机探索速度和路径质量并不是同一件事。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-5",
+          "type": "planning",
+          "title": "随机探索",
+          "algorithm": "rrt",
+          "scene": "detour",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-6",
+      "title": "重连与代价",
+      "blocks": [
+        {
+          "id": "planning-text-6",
+          "type": "markdown",
+          "text": "## 找到一条路之后，还能改进什么？\n\n运行至预算结束，查看重连和最好代价曲线。\n\n**有限预算下的最好路径仍不是全局最优证明。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-6",
+          "type": "planning",
+          "title": "重连与代价",
+          "algorithm": "rrtstar",
+          "scene": "detour",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-7",
+      "title": "从路径到运动",
+      "blocks": [
+        {
+          "id": "planning-text-7",
+          "type": "markdown",
+          "text": "## 几何折线怎样变成速度指令？\n\n使用统一跟踪器执行路径，再换 DWA 局部控制。\n\n**规划成功和最终执行到达要分别度量。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-7",
+          "type": "planning",
+          "title": "从路径到运动",
+          "algorithm": "astar",
+          "scene": "detour",
+          "seed": 42
+        }
+      ]
+    },
+    {
+      "id": "planning-8",
+      "title": "为什么还不能飞",
+      "blocks": [
+        {
+          "id": "planning-text-8",
+          "type": "markdown",
+          "text": "## 无碰撞折线，为什么不能直接给无人机飞？\n\n降低加速度，观察转弯和停止；展开轨迹路线。\n\n**还需要时间参数化、连续性、动力学和安全验证。Minimum Snap 尚未实现。**\n\n点击下方按钮打开 MuJoCo 仿真。教师演示可只读观看，学生实验独立；完整二维算法过程可在实验台查看。"
+        },
+        {
+          "id": "planning-lab-8",
+          "type": "planning",
+          "title": "为什么还不能飞",
+          "algorithm": "astar",
+          "scene": "narrow",
+          "seed": 42
+        }
+      ]
+    }
+  ]
+}
