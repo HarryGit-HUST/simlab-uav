@@ -435,7 +435,15 @@ function renderInspector() {
     if (b.type === 'interactive') {
         field(panel, '模块标题', b.title || '', v => b.title = v);
         const label = make('label', '', '交互模型'), select = make('select');
-        for (const [val, name] of [['quadrotor-hardware', '四旋翼硬件拆解与受力机理'], ['quadrotor-control', '双坐标系与串级控制闭环']]) {
+        for (const [val, name] of [
+            ['quadrotor-hardware', '四旋翼硬件拆解与受力机理'],
+            ['airhust-ros-loop', 'ROS/MAVROS 20Hz 闭环消息流与回调透视'],
+            ['quadrotor-control', '双坐标系变换与四环串级 PID 控制'],
+            ['airhust-lidar-apf', '三维激光点云切片与双圈人工势场法'],
+            ['uav-cspace-pruning', '三维 C-Space 安全膨胀与激光视线剪枝'],
+            ['uav-fsm-flow', 'mission_num 状态机控制流与异常推演'],
+            ['uav-arena-inspector', '综合任务场地三维蓝图与三文件架构映射'],
+        ]) {
             const o = make('option', '', name);
             o.value = val;
             select.append(o);

@@ -23,7 +23,7 @@ header nav>a:hover,header nav>#admin-entry:hover{color:#24262b;background:none}
 #storage-limits-box summary{cursor:pointer;font-size:13px;color:#566174;padding:6px 0}
 #storage-form button.primary{margin-top:20px}
 .ib-title{font-size:18px;font-weight:600;letter-spacing:-.3px;margin:0 0 14px;color:#1d1d1f}
-.ib-card{background:#f5f5f7;border-radius:20px;overflow:hidden}
+.ib-card{background:#f5f5f7;border-radius:20px;overflow:hidden;scroll-margin-top:76px}
 .ib-stage{position:relative;height:440px;background:#f5f5f7;overflow:hidden}
 .ib-stage-compact{height:380px}
 .ib-stage canvas{width:100%;height:100%;display:block;cursor:grab}
@@ -52,11 +52,16 @@ header nav>a:hover,header nav>#admin-entry:hover{color:#24262b;background:none}
 .ib-slider-head{display:flex;justify-content:space-between;font-size:12px;color:#515154}
 .ib-slider-head b{font-weight:600;color:#1d1d1f;font-variant-numeric:tabular-nums}
 .ib-slider input[type=range]{width:100%;margin:0;padding:0;border:0;background:transparent;accent-color:#0071e3}
-.ib-reset-btn{justify-self:start;padding:7px 14px;font-size:12px;background:#fff;border:1px solid #e2e4ea}
+.ib-card button.ib-reset-btn{justify-self:start;padding:7px 14px;font-size:12px;background:#fff;color:#424245;border:1px solid #e2e4ea;border-radius:16px}
+.ib-card button.ib-reset-btn.active{background:#0071e3;color:#fff;border-color:#0071e3}
+.ib-split{display:grid;grid-template-columns:minmax(290px,0.92fr) minmax(320px,1.08fr);min-height:380px}
+.ib-split-pane{position:relative;min-height:380px;overflow:hidden}
+.ib-bus-canvas{width:100%;height:100%;display:block}
+@media(max-width:860px){.ib-split{grid-template-columns:1fr}.ib-split-pane{min-height:320px}}
 .ib-flow-strip{display:flex;flex-wrap:wrap;gap:6px;padding:14px 18px 10px}
 .ib-flow-node{padding:5px 11px;border-radius:14px;background:#fff;border:1px solid #e5e7ec;font-size:11px;color:#424245}
 .ib-canvas-wrap{padding:0 18px}
-.ib-plot-canvas{display:block;border-radius:12px}
+.ib-plot-canvas{width:100%;display:block;border-radius:12px}
 .ib-panel .ib-caption{padding:0 18px}
 @media(max-width:700px){.ib-stage{height:340px}.ib-stage-compact{height:300px}.ib-part-card{left:10px;right:10px;bottom:10px;max-width:none}}
 .auth-tabs button{flex:1;width:auto;transition:none}

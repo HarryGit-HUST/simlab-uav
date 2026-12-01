@@ -9,6 +9,13 @@ import {
   createContactShadow,
   createStudioEnvironment,
 } from './quadrotor-model.mjs';
+import {
+  mountAirhustRosLoop,
+  mountAirhustLidarApf,
+  mountCSpacePruning,
+  mountFsmFlow,
+  mountArenaInspector,
+} from './interactive-systems.mjs';
 
 const el = (tag, cls = '', text = '') => {
   const node = document.createElement(tag);
@@ -57,7 +64,7 @@ function createStudioStage(container, cameraOpts = {}) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 50);
   camera.up.set(0, 0, 1);
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.12;
@@ -119,6 +126,7 @@ function createStudioStage(container, cameraOpts = {}) {
       ro.disconnect();
       envTex.dispose();
       renderer.dispose();
+      renderer.forceContextLoss?.();
     },
   };
 }
@@ -324,7 +332,7 @@ function mountHardwareScene(host) {
       studio.dispose();
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
 
     // Smooth damped spring toward explode target
@@ -513,9 +521,12 @@ function mountControlScene(host) {
 
   const loopSliders = el('div', 'ib-sliders');
   const sTarget = makeSlider('目标北向位置', 1.0, 4.0, 0.5, 2.0, ' m');
-  const sKp = makeSlider('位置响应强度 Kp', 0.6, 3.2, 0.2, 1.4, '');
-  const sKd = makeSlider('速度阻尼 Kd', 0.4, 2.8, 0.2, 1.8, '');
-  loopSliders.append(sTarget.row, sKp.row, sKd.row);
+  const sKp = makeSlider('比例响应 Kp', 0.6, 3.2, 0.2, 1.4, '');
+  const sKd = makeSlider('微分阻尼 Kd', 0.4, 2.8, 0.2, 1.8, '');
+  const sKi = makeSlider('积分纠偏 Ki', 0.0, 1.2, 0.1, 0.0, '');
+  const windBtn = el('button', 'ib-reset-btn', '开启恒定逆风');
+  let headwind = false;
+  loopSliders.append(sTarget.row, sKp.row, sKd.row, sKi.row, windBtn);
   const loopNote = el('p', 'ib-caption');
   panelLoop.append(loopSliders, loopNote);
   wrap.append(panelLoop);
@@ -524,23 +535,26 @@ function mountControlScene(host) {
     const target = Number(sTarget.input.value);
     const kp = Number(sKp.input.value);
     const kd = Number(sKd.input.value);
+    const ki = Number(sKi.input.value);
     sTarget.val.textContent = `${target.toFixed(1)} m`;
     sKp.val.textContent = kp.toFixed(1);
     sKd.val.textContent = kd.toFixed(1);
+    sKi.val.textContent = ki.toFixed(1);
 
-    // Simulate clean 2nd-order quadrotor horizontal position loop (with tilt limit ±22°)
+    // Simulate 2nd-order quadrotor horizontal position loop (with tilt limit ±22° & optional wind)
     const dt = 0.02, steps = 400; // 8 seconds
-    let pos = 0, vel = 0, pitchDeg = 0;
+    let pos = 0, vel = 0, pitchDeg = 0, integ = 0;
+    const windAcc = headwind ? -1.15 : 0;
     const posPts = [], pitchPts = [];
     let maxPos = 0, settleTime = null;
     for (let i = 0; i <= steps; i++) {
       const t = i * dt;
       const err = target - pos;
-      const desiredAcc = kp * err - kd * vel;
+      integ = Math.max(-2.5, Math.min(2.5, integ + err * dt));
+      const desiredAcc = kp * err + ki * integ - kd * vel;
       const desiredPitch = Math.max(-22, Math.min(22, (-desiredAcc / 9.81) * (180 / Math.PI)));
-      // Inner attitude loop tracks desired pitch quickly (~8 rad/s)
       pitchDeg += (desiredPitch - pitchDeg) * Math.min(1, dt * 8);
-      const actualAcc = -Math.tan((pitchDeg * Math.PI) / 180) * 9.81;
+      const actualAcc = -Math.tan((pitchDeg * Math.PI) / 180) * 9.81 + windAcc;
       vel += actualAcc * dt;
       pos += vel * dt;
       if (pos > maxPos) maxPos = pos;
@@ -566,15 +580,13 @@ function mountControlScene(host) {
     const padL = 46, padR = 18, topA = 28, hA = 96, topB = 152, hB = 76;
     const plotW = w - padL - padR;
 
-    // Top subplot: Position (m) vs Target
     c.font = '11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
     c.fillStyle = '#6e6e73';
-    c.fillText('实测位置（蓝）与目标值（虚线） / m', padL, 17);
+    c.fillText('实测位置（蓝）与目标值（虚线） / m' + (headwind ? ' · [恒定逆风开启]' : ''), padL, 17);
     const maxY = Math.max(target * 1.28, maxPos * 1.1, 2.5);
     const yPos = (v) => topA + hA - (v / maxY) * hA;
     const xT = (t) => padL + (t / 8) * plotW;
 
-    // Subtle baseline & target dashed line
     c.strokeStyle = '#e2e5ea';
     c.lineWidth = 1;
     c.beginPath();
@@ -600,7 +612,6 @@ function mountControlScene(host) {
     c.fillText('0', 18, yPos(0) + 4);
     c.fillText(target.toFixed(1), 14, yPos(target) + 4);
 
-    // Bottom subplot: Pitch Angle (deg) showing accelerate (negative) & brake (positive)
     c.fillStyle = '#6e6e73';
     c.fillText('同步机身俯仰角（负=前倾加速，正=仰头刹车） / °', padL, topB - 8);
     const yZero = topB + hB / 2;
@@ -626,16 +637,25 @@ function mountControlScene(host) {
     c.fillText('8 s', w - padR - 20, h - 6);
     c.restore();
 
+    const finalErr = Math.abs(target - posPts.at(-1)[1]);
     const overshoot = Math.max(0, maxPos - target);
     loopNote.textContent =
-      overshoot > 0.18
-        ? `当前过冲约 ${overshoot.toFixed(2)} m：响应过猛而阻尼偏小，飞机冲过目标后反复反向仰头拉回。试着调大阻尼 Kd。`
-        : settleTime
-          ? `前段先低头（负俯仰）加速，接近目标前自动仰头（正俯仰）刹车，约 ${settleTime.toFixed(1)} s 平稳收敛到 ${target.toFixed(1)} m。`
-          : `阻尼偏大导致收敛偏慢；试着适度提高 Kp 观察加速段倾角变化。`;
+      headwind && ki < 0.05 && finalErr > 0.15
+        ? `逆风下稳态静差达 ${finalErr.toFixed(2)} m：没有积分项 Ki 时，飞机必须停在目标下风处靠位置误差产生顶风倾角！试着把 Ki 调到 0.5 观察消除静差。`
+        : overshoot > 0.18
+          ? `当前过冲约 ${overshoot.toFixed(2)} m：比例或积分偏猛而阻尼不足，冲过目标后反复反向仰头拉回。试着调大阻尼 Kd。`
+          : settleTime
+            ? `前段先低头（负俯仰）加速，接近目标前自动仰头（正俯仰）刹车，约 ${settleTime.toFixed(1)} s 平稳收敛到 ${target.toFixed(1)} m。`
+            : `阻尼偏大导致收敛偏慢；试着适度提高 Kp 观察加速段倾角变化。`;
   };
 
-  for (const s of [sTarget, sKp, sKd]) s.input.oninput = drawCascade;
+  windBtn.onclick = () => {
+    headwind = !headwind;
+    windBtn.classList.toggle('active', headwind);
+    windBtn.textContent = headwind ? '关闭恒定逆风' : '开启恒定逆风';
+    drawCascade();
+  };
+  for (const s of [sTarget, sKp, sKd, sKi]) s.input.oninput = drawCascade;
 
   const setTab = (which) => {
     const isFrame = which === 'frame';
@@ -662,7 +682,7 @@ function mountControlScene(host) {
       studio.dispose();
       return;
     }
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
     last = now;
     if (!panelFrame.hidden) {
       quad.setRotorSpeeds([0.75, 0.75, 0.75, 0.75], reduced ? 0 : dt, false);
@@ -687,7 +707,12 @@ function mountControlScene(host) {
 export function mountInteractiveBlock(container, sceneKey) {
   container.replaceChildren();
   if (sceneKey === 'quadrotor-hardware') return mountHardwareScene(container);
+  if (sceneKey === 'airhust-ros-loop') return mountAirhustRosLoop(container);
   if (sceneKey === 'quadrotor-control') return mountControlScene(container);
+  if (sceneKey === 'airhust-lidar-apf') return mountAirhustLidarApf(container);
+  if (sceneKey === 'uav-cspace-pruning') return mountCSpacePruning(container);
+  if (sceneKey === 'uav-fsm-flow') return mountFsmFlow(container);
+  if (sceneKey === 'uav-arena-inspector') return mountArenaInspector(container);
   container.textContent = '未知交互模型：' + sceneKey;
   return () => {};
 }
