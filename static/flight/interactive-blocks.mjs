@@ -34,6 +34,10 @@ import {
   mountFlightSopSim2Real,
   mountStage5Arena,
 } from './interactive-ego-mission.mjs';
+import {
+  mountPowerSignalFlow,
+  mountSitlLoop,
+} from './interactive-diagrams.mjs';
 
 const el = (tag, cls = '', text = '') => {
   const node = document.createElement(tag);
@@ -549,6 +553,7 @@ function mountControlScene(host) {
   panelLoop.append(loopSliders, loopNote);
   wrap.append(panelLoop);
 
+  let pidPlayT = 0;
   const drawCascade = () => {
     const target = Number(sTarget.input.value);
     const kp = Number(sKp.input.value);
@@ -563,7 +568,7 @@ function mountControlScene(host) {
     const dt = 0.02, steps = 400; // 8 seconds
     let pos = 0, vel = 0, pitchDeg = 0, integ = 0;
     const windAcc = headwind ? -1.15 : 0;
-    const posPts = [], pitchPts = [];
+    const posPts = [], pitchPts = [], integPts = [];
     let maxPos = 0, settleTime = null;
     for (let i = 0; i <= steps; i++) {
       const t = i * dt;
@@ -579,28 +584,118 @@ function mountControlScene(host) {
       if (settleTime === null && Math.abs(target - pos) < 0.08 && Math.abs(vel) < 0.08) settleTime = t;
       posPts.push([t, pos]);
       pitchPts.push([t, pitchDeg]);
+      integPts.push(ki * integ);
     }
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = Math.max(300, canvasWrap.clientWidth || 640);
-    const h = 250;
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
+    const h = 328;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
     canvas.style.width = `${w}px`;
     canvas.style.height = `${h}px`;
 
     const c = canvas.getContext('2d');
     c.save();
-    c.scale(dpr, dpr);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#f5f5f7';
     c.fillRect(0, 0, w, h);
 
-    const padL = 46, padR = 18, topA = 28, hA = 96, topB = 152, hB = 76;
+    // ---- Top Vivid Physical Spring (Kp) + Damper (Kd) + Wind + Ki Track! ----
+    const trackH = 86;
+    c.fillStyle = '#ffffff'; c.strokeStyle = '#e2e5ec'; c.lineWidth = 1.2;
+    c.beginPath(); c.roundRect(18, 8, w - 36, trackH, 12); c.fill(); c.stroke();
+
+    const curIdx = Math.min(steps, Math.max(0, Math.floor((pidPlayT / 8.0) * steps)));
+    const curPos = posPts[curIdx][1];
+    const curPitch = pitchPts[curIdx][1];
+    const curKiForce = integPts[curIdx];
+    const maxScaleM = 4.6;
+    const tx0 = 56, txSpan = w - 130;
+    const xMapM = (m) => tx0 + Math.max(-0.08, Math.min(1.08, m / maxScaleM)) * txSpan;
+    const goalX = xMapM(target);
+    const droneX = xMapM(curPos);
+    const trackY = 52;
+
+    // Animated white/cyan headwind streaks blowing right -> left!
+    if (headwind) {
+      c.strokeStyle = 'rgba(2,132,199,0.34)'; c.lineWidth = 1.8;
+      for (let k = 0; k < 7; k++) {
+        const wy = 20 + k * 10;
+        const wx = tx0 + txSpan - (((pidPlayT * 190 + k * 83) % txSpan));
+        c.beginPath(); c.moveTo(wx, wy); c.lineTo(wx - 28, wy); c.stroke();
+      }
+      c.fillStyle = '#0284c7'; c.font = '600 10.5px -apple-system, sans-serif';
+      c.fillText('← 恒定逆风吹拂', w - 116, 24);
+    }
+
+    // Origin & Target Flagpole
+    c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.2;
+    c.beginPath(); c.moveTo(tx0, trackY + 24); c.lineTo(tx0 + txSpan, trackY + 24); c.stroke();
+    c.strokeStyle = '#16a34a'; c.lineWidth = 2.2;
+    c.beginPath(); c.moveTo(goalX, 18); c.lineTo(goalX, trackY + 24); c.stroke();
+    c.fillStyle = '#16a34a'; c.font = '600 10.5px -apple-system, sans-serif';
+    c.fillText(`目标旗杆 ${target.toFixed(1)}m`, goalX - 30, 22);
+
+    // Coiled Helical Spring (Kp) between droneX and goalX!
+    const coils = 11;
+    const span = goalX - droneX;
+    c.strokeStyle = '#0071e3';
+    c.lineWidth = Math.max(1.2, kp * 0.95);
+    c.beginPath();
+    c.moveTo(droneX, trackY - 6);
+    for (let j = 1; j < coils; j++) {
+      const sx = droneX + (span * j) / coils;
+      const sy = trackY - 6 + (j % 2 === 0 ? -6 : 6);
+      c.lineTo(sx, sy);
+    }
+    c.lineTo(goalX, trackY - 6);
+    c.stroke();
+
+    // Hydraulic Damper Cylinder (Kd) below spring!
+    const midD = (droneX + goalX) * 0.5;
+    c.strokeStyle = '#64748b'; c.lineWidth = Math.max(1.2, kd * 0.85);
+    c.beginPath();
+    c.moveTo(droneX, trackY + 10); c.lineTo(midD - 8, trackY + 10);
+    c.strokeRect(midD - 8, trackY + 5, 18, 10);
+    c.moveTo(midD + 10, trackY + 10); c.lineTo(goalX, trackY + 10);
+    c.stroke();
+
+    // Integral Ki booster flame behind drone when Ki > 0!
+    if (curKiForce > 0.08) {
+      const fl = Math.min(32, curKiForce * 16);
+      c.fillStyle = '#f59e0b';
+      c.beginPath();
+      c.moveTo(droneX - 18, trackY - 4);
+      c.lineTo(droneX - 18 - fl, trackY);
+      c.lineTo(droneX - 18, trackY + 4);
+      c.closePath();
+      c.fill();
+    }
+
+    // Side-profile tilting mini drone on track!
+    c.save();
+    c.translate(droneX, trackY);
+    // Negative curPitch means nose-down forward (+X right) => positive clockwise canvas rotation!
+    c.rotate((-curPitch * Math.PI) / 180);
+    c.strokeStyle = '#1e293b'; c.lineWidth = 3.5;
+    c.beginPath(); c.moveTo(-18, 0); c.lineTo(18, 0); c.stroke();
+    c.fillStyle = '#0071e3'; c.beginPath(); c.roundRect(-7, -5, 14, 7, 3); c.fill();
+    c.strokeStyle = '#0071e3'; c.lineWidth = 2;
+    c.beginPath(); c.moveTo(-22, -6); c.lineTo(-10, -6); c.moveTo(10, -6); c.lineTo(22, -6); c.stroke();
+    c.restore();
+
+    c.fillStyle = '#515154'; c.font = '10.5px -apple-system, sans-serif';
+    c.fillText('蓝弹簧=Kp恢复力 · 灰液压筒=Kd刹车阻尼 · 橙尾焰=Ki抗风积分推力', 28, 86);
+
+    const padL = 46, padR = 18, topA = 114, hA = 88, topB = 230, hB = 72;
     const plotW = w - padL - padR;
 
     c.font = '11px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
     c.fillStyle = '#6e6e73';
-    c.fillText('实测位置（蓝）与目标值（虚线） / m' + (headwind ? ' · [恒定逆风开启]' : ''), padL, 17);
+    c.fillText('实测位置（蓝）与目标值（虚线） / m' + (headwind ? ' · [恒定逆风开启]' : ''), padL, topA - 8);
     const maxY = Math.max(target * 1.28, maxPos * 1.1, 2.5);
     const yPos = (v) => topA + hA - (v / maxY) * hA;
     const xT = (t) => padL + (t / 8) * plotW;
@@ -626,6 +721,10 @@ function mountControlScene(host) {
     posPts.forEach(([t, v], i) => (i ? c.lineTo(xT(t), yPos(v)) : c.moveTo(xT(t), yPos(v))));
     c.stroke();
 
+    // Live playhead dot on position curve
+    c.fillStyle = '#0071e3';
+    c.beginPath(); c.arc(xT(pidPlayT), yPos(curPos), 4.8, 0, Math.PI * 2); c.fill();
+
     c.fillStyle = '#86868b';
     c.fillText('0', 18, yPos(0) + 4);
     c.fillText(target.toFixed(1), 14, yPos(target) + 4);
@@ -649,6 +748,9 @@ function mountControlScene(host) {
     });
     c.stroke();
 
+    c.fillStyle = '#d97706';
+    c.beginPath(); c.arc(xT(pidPlayT), yZero - (curPitch / 25) * (hB / 2), 4.5, 0, Math.PI * 2); c.fill();
+
     c.fillStyle = '#86868b';
     c.fillText('0°', 18, yZero + 4);
     c.fillText('0 s', padL, h - 6);
@@ -659,21 +761,27 @@ function mountControlScene(host) {
     const overshoot = Math.max(0, maxPos - target);
     loopNote.textContent =
       headwind && ki < 0.05 && finalErr > 0.15
-        ? `逆风下稳态静差达 ${finalErr.toFixed(2)} m：没有积分项 Ki 时，飞机必须停在目标下风处靠位置误差产生顶风倾角！试着把 Ki 调到 0.5 观察消除静差。`
+        ? `看上方弹簧轨道！逆风吹停在距离旗杆 ${finalErr.toFixed(2)} m 处（弹簧拉力恰好等于风阻，静差无法消除）。把 Ki 调到 0.6 看橙色积分尾焰把它顶回旗杆！`
         : overshoot > 0.18
-          ? `当前过冲约 ${overshoot.toFixed(2)} m：比例或积分偏猛而阻尼不足，冲过目标后反复反向仰头拉回。试着调大阻尼 Kd。`
+          ? `看上方弹簧过冲了 ${overshoot.toFixed(2)} m：弹簧 Kp 太猛或液压阻尼筒 Kd 太弱，冲过旗杆后反复回弹！试着调大阻尼 Kd。`
           : settleTime
-            ? `前段先低头（负俯仰）加速，接近目标前自动仰头（正俯仰）刹车，约 ${settleTime.toFixed(1)} s 平稳收敛到 ${target.toFixed(1)} m。`
-            : `阻尼偏大导致收敛偏慢；试着适度提高 Kp 观察加速段倾角变化。`;
+            ? `先前倾拉紧弹簧加速，快到旗杆时液压阻尼筒提前仰头刹车，约 ${settleTime.toFixed(1)} s 稳稳停在旗杆处。`
+            : `阻尼偏大导致推进较慢；试着适度调粗弹簧 Kp。`;
   };
 
   windBtn.onclick = () => {
     headwind = !headwind;
     windBtn.classList.toggle('active', headwind);
     windBtn.textContent = headwind ? '关闭恒定逆风' : '开启恒定逆风';
+    pidPlayT = 0;
     drawCascade();
   };
-  for (const s of [sTarget, sKp, sKd, sKi]) s.input.oninput = drawCascade;
+  for (const s of [sTarget, sKp, sKd, sKi]) {
+    s.input.oninput = () => {
+      pidPlayT = 0;
+      drawCascade();
+    };
+  }
 
   const setTab = (which) => {
     const isFrame = which === 'frame';
@@ -681,7 +789,7 @@ function mountControlScene(host) {
     tabLoop.classList.toggle('active', !isFrame);
     panelFrame.hidden = !isFrame;
     panelLoop.hidden = isFrame;
-    if (!isFrame) drawCascade();
+    if (!isFrame) { pidPlayT = 0; drawCascade(); }
   };
   tabFrame.onclick = () => setTab('frame');
   tabLoop.onclick = () => setTab('loop');
@@ -706,6 +814,9 @@ function mountControlScene(host) {
       quad.setRotorSpeeds([0.75, 0.75, 0.75, 0.75], reduced ? 0 : dt, false);
       studio.updateCamera(reduced ? 1 : 0.12);
       studio.renderer.render(studio.scene, studio.camera);
+    } else if (!reduced) {
+      pidPlayT = (pidPlayT + dt * 1.15) % 8.0;
+      drawCascade();
     }
     raf = requestAnimationFrame(loop);
   };
@@ -725,7 +836,9 @@ function mountControlScene(host) {
 export function mountInteractiveBlock(container, sceneKey) {
   container.replaceChildren();
   if (sceneKey === 'quadrotor-hardware') return mountHardwareScene(container);
+  if (sceneKey === 'airhust-power-signal-flow') return mountPowerSignalFlow(container);
   if (sceneKey === 'airhust-ros-build-debug') return mountRosBuildDebug(container);
+  if (sceneKey === 'airhust-sitl-loop') return mountSitlLoop(container);
   if (sceneKey === 'airhust-gazebo-sdf-lab') return mountGazeboSdfLab(container);
   if (sceneKey === 'airhust-ros-loop') return mountAirhustRosLoop(container);
   if (sceneKey === 'quadrotor-control') return mountControlScene(container);

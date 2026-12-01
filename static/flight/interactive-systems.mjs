@@ -682,7 +682,60 @@ export function mountAirhustLidarApf(host) {
   studio.scene.add(goalMesh);
 
   const obsGroup = new THREE.Group();
-  studio.scene.add(obsGroup);
+  const potGroup = new THREE.Group();
+  studio.scene.add(obsGroup, potGroup);
+  let showPotMesh = true;
+
+  function buildPotentialSurface(sc) {
+    potGroup.clear();
+    if (!showPotMesh) return;
+    const Rout = Number(sRout.input.value);
+    const NX = 38, NY = 28;
+    const geo = new THREE.PlaneGeometry(4.0, 6.4, NX, NY);
+    const pos = geo.getAttribute('position');
+    const cols = new Float32Array(pos.count * 3);
+    const gx = sc.goal[0], gy = sc.goal[1];
+
+    for (let i = 0; i < pos.count; i++) {
+      // Local Plane X -> East y in [-2..2], Local Plane Y -> North x in [-0.4..6.0]
+      const py = pos.getX(i);
+      const px = pos.getY(i) + 2.8;
+      pos.setY(i, px);
+
+      // Attractive parabolic bowl + repulsive Gaussian/conical volcanic peaks!
+      const att = 0.045 * Math.hypot(px - gx, py - gy);
+      let rep = 0;
+      for (const p of sc.pillars) {
+        const d = Math.max(0.12, Math.hypot(px - p.x, py - p.y) - p.r * 0.45);
+        if (d < Rout * 1.15) {
+          const u = 1 - d / (Rout * 1.15);
+          rep += 0.92 * u * u;
+        }
+      }
+      const hVal = Math.min(1.15, att + rep);
+      pos.setZ(i, 0.03 + hVal * 0.68);
+
+      // Color gradient: deep blue funnel -> soft slate -> glowing orange/red repulsion volcano!
+      const danger = Math.min(1, rep / 0.75);
+      const r = 0.05 + danger * 0.89;
+      const g = 0.44 * (1 - danger * 0.6) + 0.12;
+      const b = 0.88 * (1 - danger) + 0.14 * danger;
+      cols[i * 3] = r; cols[i * 3 + 1] = g; cols[i * 3 + 2] = b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+    geo.computeVertexNormals();
+
+    potGroup.add(
+      new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ vertexColors: true, wireframe: true, transparent: true, opacity: 0.42 })
+      ),
+      new THREE.Mesh(
+        geo,
+        new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: 0.14, depthWrite: false })
+      )
+    );
+  }
 
   const SCENARIOS = [
     {
@@ -770,6 +823,7 @@ export function mountAirhustLidarApf(host) {
     );
     obsGroup.add(cloud);
     goalMesh.position.set(sc.goal[1], sc.goal[0], dPos.z);
+    buildPotentialSurface(sc);
   }
 
   const scenBtns = [];
@@ -785,9 +839,15 @@ export function mountAirhustLidarApf(host) {
     chipRow.append(b);
   });
   let tangentMode = false;
+  const btnPotSurf = el('button', 'active', '三维势场火山/漏斗地形');
   const btnTangent = el('button', '', '切换：圆锥切线绕障法');
   const btnPlay = el('button', '', '暂停');
   const btnReplay = el('button', '', '重飞');
+  btnPotSurf.onclick = () => {
+    showPotMesh = !showPotMesh;
+    btnPotSurf.classList.toggle('active', showPotMesh);
+    buildPotentialSurface(curScen);
+  };
   btnTangent.onclick = () => {
     tangentMode = !tangentMode;
     btnTangent.classList.toggle('active', tangentMode);
@@ -805,7 +865,7 @@ export function mountAirhustLidarApf(host) {
     playing = true;
     btnPlay.textContent = '暂停';
   };
-  chipRow.append(btnTangent, btnPlay, btnReplay);
+  chipRow.append(btnPotSurf, btnTangent, btnPlay, btnReplay);
 
   rebuildScenario(SCENARIOS[0]);
 
@@ -903,6 +963,7 @@ export function mountAirhustLidarApf(host) {
       }
       s.val.textContent = s.fmt(s.input.value);
       sRin.val.textContent = sRin.fmt(sRin.input.value);
+      if (s === sRout) buildPotentialSurface(curScen);
       if (!panelCurve.hidden) drawCurve();
     };
   }

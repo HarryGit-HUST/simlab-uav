@@ -437,7 +437,9 @@ function renderInspector() {
         const label = make('label', '', '交互模型'), select = make('select');
         for (const [val, name] of [
             ['quadrotor-hardware', '四旋翼硬件拆解与受力机理'],
+            ['airhust-power-signal-flow', '反扭配平、倾转掉高与强弱电脉冲拓扑'],
             ['airhust-ros-build-debug', 'Catkin构建排错、ROS日志分流与第一关停障'],
+            ['airhust-sitl-loop', 'Gazebo+PX4+MAVROS+RViz 四进程闭环透视'],
             ['airhust-gazebo-sdf-lab', 'Gazebo传感器SDF组装与雷达自遮挡透视'],
             ['airhust-ros-loop', 'ROS/MAVROS 20Hz 闭环消息流与回调透视'],
             ['quadrotor-control', '双坐标系变换与四环串级抗风 PID'],
