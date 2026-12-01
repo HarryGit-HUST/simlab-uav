@@ -784,8 +784,18 @@ export function mountAirhustLidarApf(host) {
     scenBtns.push(b);
     chipRow.append(b);
   });
+  let tangentMode = false;
+  const btnTangent = el('button', '', '切换：圆锥切线绕障法');
   const btnPlay = el('button', '', '暂停');
   const btnReplay = el('button', '', '重飞');
+  btnTangent.onclick = () => {
+    tangentMode = !tangentMode;
+    btnTangent.classList.toggle('active', tangentMode);
+    btnTangent.textContent = tangentMode ? '当前：圆锥切线绕障 (实训2讲进阶)' : '切换：圆锥切线绕障法';
+    rebuildScenario(curScen);
+    playing = true;
+    btnPlay.textContent = '暂停';
+  };
   btnPlay.onclick = () => {
     playing = !playing;
     btnPlay.textContent = playing ? '暂停' : '继续';
@@ -795,7 +805,7 @@ export function mountAirhustLidarApf(host) {
     playing = true;
     btnPlay.textContent = '暂停';
   };
-  chipRow.append(btnPlay, btnReplay);
+  chipRow.append(btnTangent, btnPlay, btnReplay);
 
   rebuildScenario(SCENARIOS[0]);
 
@@ -954,9 +964,23 @@ export function mountAirhustLidarApf(host) {
       let vcx = 0, vcy = 0;
       if (closestPt && minDist < Rout && minDist > 0.02) {
         const fc = minDist > Rin ? pR * (Rout - minDist) : pR * (Rout - Rin) + pr * (Rin - minDist);
-        // Push away from obstacle
-        vcx = -fc * ((closestPt.x - dPos.x) / minDist);
-        vcy = -fc * ((closestPt.y - dPos.y) / minDist);
+        const rx = (closestPt.x - dPos.x) / minDist;
+        const ry = (closestPt.y - dPos.y) / minDist;
+        if (tangentMode) {
+          // Conical tangent avoidance (Flight Training Lecture 2): steer along tangent aligned with goal!
+          const t1x = -ry, t1y = rx;
+          const t2x = ry, t2y = -rx;
+          const use1 = t1x * vtx + t1y * vty >= t2x * vtx + t2y * vty;
+          const tx = use1 ? t1x : t2x;
+          const ty = use1 ? t1y : t2y;
+          const pushOut = minDist < Rin ? pr * (Rin - minDist) : 0.12 * (Rout - minDist);
+          vcx = tx * Math.min(0.95, fc * 0.85) - rx * pushOut;
+          vcy = ty * Math.min(0.95, fc * 0.85) - ry * pushOut;
+        } else {
+          // Pure radial repulsion away from obstacle
+          vcx = -fc * rx;
+          vcy = -fc * ry;
+        }
       }
       let vsx = vtx + vcx, vsy = vty + vcy;
       const vsMag = Math.hypot(vsx, vsy);
@@ -1027,8 +1051,10 @@ export function mountAirhustLidarApf(host) {
 
       const stuck = curScen.id === 'trap' && vsMag < 0.08 && Math.hypot(gx - dPos.x, gy - dPos.y) > 0.6;
       cap3D.textContent = stuck
-        ? `⚠ 局部极小值死锁：前方 U 形凹槽斥力（红）与目标引力（蓝）大小相等、方向相反，合成速度 vel_sp ≈ 0！这正是局部人工势场需要升级到全局 A* 规划的原因。`
-        : `最近有效点距离 distance_c = ${minDist < 50 ? minDist.toFixed(2) + ' m' : '无障碍'} · 地面低矮噪点已被 z_band (±${zBand.toFixed(2)} m) 自动滤除。`;
+        ? `⚠ 局部极小值死锁：前方 U 形凹槽斥力（红）与目标引力（蓝）大小相等、方向相反，合成速度 vel_sp ≈ 0！试着点“切换：圆锥切线绕障法”或升级全局 A*。`
+        : tangentMode
+          ? `圆锥切线绕障运行中（distance_c = ${minDist < 50 ? minDist.toFixed(2) + ' m' : '无障碍'}）：将背离斥力旋转为与目标同侧的切向导引速度，避免迎头顶牛减速！`
+          : `最近有效点距离 distance_c = ${minDist < 50 ? minDist.toFixed(2) + ' m' : '无障碍'} · 地面低矮噪点已被 z_band (±${zBand.toFixed(2)} m) 自动滤除。`;
 
       studio.renderer.render(studio.scene, studio.camera);
     }

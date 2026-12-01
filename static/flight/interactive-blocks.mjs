@@ -16,6 +16,24 @@ import {
   mountFsmFlow,
   mountArenaInspector,
 } from './interactive-systems.mjs';
+import {
+  mountRosBuildDebug,
+  mountGazeboSdfLab,
+  mountCircleMask,
+} from './interactive-foundations.mjs';
+import {
+  mountCameraMatrixServo,
+  mountYoloLab,
+} from './interactive-vision-yolo.mjs';
+import {
+  mountPclPipeline,
+  mountRingMatching,
+} from './interactive-pcl-ring.mjs';
+import {
+  mountEgoBspline,
+  mountFlightSopSim2Real,
+  mountStage5Arena,
+} from './interactive-ego-mission.mjs';
 
 const el = (tag, cls = '', text = '') => {
   const node = document.createElement(tag);
@@ -707,10 +725,20 @@ function mountControlScene(host) {
 export function mountInteractiveBlock(container, sceneKey) {
   container.replaceChildren();
   if (sceneKey === 'quadrotor-hardware') return mountHardwareScene(container);
+  if (sceneKey === 'airhust-ros-build-debug') return mountRosBuildDebug(container);
+  if (sceneKey === 'airhust-gazebo-sdf-lab') return mountGazeboSdfLab(container);
   if (sceneKey === 'airhust-ros-loop') return mountAirhustRosLoop(container);
   if (sceneKey === 'quadrotor-control') return mountControlScene(container);
+  if (sceneKey === 'airhust-circle-mask') return mountCircleMask(container);
+  if (sceneKey === 'airhust-camera-matrix-servo') return mountCameraMatrixServo(container);
+  if (sceneKey === 'airhust-yolo-lab') return mountYoloLab(container);
+  if (sceneKey === 'airhust-pcl-pipeline') return mountPclPipeline(container);
+  if (sceneKey === 'airhust-ring-matching') return mountRingMatching(container);
   if (sceneKey === 'airhust-lidar-apf') return mountAirhustLidarApf(container);
   if (sceneKey === 'uav-cspace-pruning') return mountCSpacePruning(container);
+  if (sceneKey === 'airhust-ego-bspline') return mountEgoBspline(container);
+  if (sceneKey === 'airhust-flight-sop-sim2real') return mountFlightSopSim2Real(container);
+  if (sceneKey === 'airhust-stage5-arena') return mountStage5Arena(container);
   if (sceneKey === 'uav-fsm-flow') return mountFsmFlow(container);
   if (sceneKey === 'uav-arena-inspector') return mountArenaInspector(container);
   container.textContent = '未知交互模型：' + sceneKey;

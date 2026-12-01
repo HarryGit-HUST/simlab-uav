@@ -437,10 +437,20 @@ function renderInspector() {
         const label = make('label', '', '交互模型'), select = make('select');
         for (const [val, name] of [
             ['quadrotor-hardware', '四旋翼硬件拆解与受力机理'],
+            ['airhust-ros-build-debug', 'Catkin构建排错、ROS日志分流与第一关停障'],
+            ['airhust-gazebo-sdf-lab', 'Gazebo传感器SDF组装与雷达自遮挡透视'],
             ['airhust-ros-loop', 'ROS/MAVROS 20Hz 闭环消息流与回调透视'],
-            ['quadrotor-control', '双坐标系变换与四环串级 PID 控制'],
-            ['airhust-lidar-apf', '三维激光点云切片与双圈人工势场法'],
+            ['quadrotor-control', '双坐标系变换与四环串级抗风 PID'],
+            ['airhust-circle-mask', 'type_mask 12位掩码与三种绕圈方案对比'],
+            ['airhust-camera-matrix-servo', '针孔相机齐次变换矩阵链与下视靶标伺服'],
+            ['airhust-yolo-lab', 'YOLO 归一化标注、IoU/NMS 与训练指标诊断'],
+            ['airhust-pcl-pipeline', 'PCL 房间三维点云五级滤波与欧氏聚类'],
+            ['airhust-ring-matching', '三维点云 RANSAC 平面投影与模板匹配穿环'],
+            ['airhust-lidar-apf', '三维点云切片、双圈势场法与圆锥切线绕障'],
             ['uav-cspace-pruning', '三维 C-Space 安全膨胀与激光视线剪枝'],
+            ['airhust-ego-bspline', 'EGO-Planner 无ESDF引导路径与B样条推离'],
+            ['airhust-flight-sop-sim2real', '四人机组实飞SOP与Sim-to-Real六层排障'],
+            ['airhust-stage5-arena', '第五关 17x8m 多模态融合赛场三维全景沙盘'],
             ['uav-fsm-flow', 'mission_num 状态机控制流与异常推演'],
             ['uav-arena-inspector', '综合任务场地三维蓝图与三文件架构映射'],
         ]) {
