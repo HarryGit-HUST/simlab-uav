@@ -591,6 +591,11 @@ async function pollContainerStatus() {
   try {
     const st = await api(`/api/workspaces/sessions/${targetSid}/status`);
     if (!currentSession || currentSession.session_id !== targetSid) return;
+    if (st.alive === false) {
+      onContainerStopped('容器会话已结束或被回收');
+      return;
+    }
+    if (st.busy) return;
     $('stat-cpu').textContent = st.stats?.cpu || '0%';
     $('stat-mem').textContent = (st.stats?.memory || '—').split('/')[0].trim();
     $('stat-pids').textContent = st.stats?.pids || '—';
@@ -651,6 +656,10 @@ async function pollContainerStatus() {
 }
 
 function onContainerAttached(sess, requestedFile = '') {
+  if (!currentSession || currentSession.session_id !== sess.session_id) {
+    currentFile = '';
+    editorDirty = false;
+  }
   currentSession = sess;
   twinTarget.profile = sess.profile;
   twinTarget.x = 0;
