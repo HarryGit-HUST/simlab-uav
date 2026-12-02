@@ -3,7 +3,7 @@ let PARAMETERS, PARAMS_BY_ALGORITHM, DEFAULTS;
 const C = (id) => document.getElementById(id);
 const make = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const uid = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-const labels = { markdown: '文字', image: '图片', video: '视频', formula: '公式', code: '示例代码', interactive: '三维交互', workspace: '容器实训', experiment: '实验', planning: '实验', flight: '实验' };
+const labels = { markdown: '文字', image: '图片', video: '视频', formula: '公式', code: '示例代码', interactive: '三维交互', workspace: '容器实验', experiment: '实验', planning: '实验', flight: '实验' };
 let interactiveCleanups = [];
 let environments = [];
 let environmentVersions = [];
@@ -231,27 +231,15 @@ function renderBlockBody(b, body) {
         }).catch(e => { mount.textContent = '三维交互加载失败：' + String(e); });
     }
     else if (b.type === 'workspace') {
-        const card = make('div', 'experiment-card workspace-launch-card');
-        card.dataset.workspace = b.id;
-        const prof = b.profile || 'ros-noetic';
-        const meta = make('div', 'ws-card-badges');
-        meta.append(
-            make('span', 'ws-pill ws-pill-main', '🐳 真实 Linux 容器部署实训'),
-            make('span', 'ws-pill', prof === 'px4-sitl' ? 'Ubuntu 22.04 · PX4 v1.17 SITL · pxh>' : 'Ubuntu · ROS 1 Catkin · GDB · C++17'),
-            make('span', 'ws-pill', '只读根分区 + 256MB 内存盘零残留'),
-        );
-        card.append(meta, make('h3', '', b.title || '真实 Linux 容器实训工作区'));
-        if (b.summary)
-            card.append(make('p', 'ws-card-desc', b.summary));
+        const card = make('div', 'experiment-card');
+        card.dataset.experiment = b.id;
+        card.append(make('h3', '', b.title || 'ROS 系统实验'));
         const actions = make('div', 'experiment-actions');
-        const q = new URLSearchParams({ profile: prof });
-        if (b.default_file)
-            q.set('file', b.default_file);
-        const launch = make('button', 'primary', '🚀 打开容器工作台预览 ↗');
-        launch.onclick = e => { e.stopPropagation(); window.open('./static/workspace/index.html?' + q.toString(), '_blank', 'noopener'); };
-        const dl = make('button', '', '📦 导出本地 docker-compose.yml');
-        dl.onclick = e => { e.stopPropagation(); const cq = new URLSearchParams({ profile: prof, compose: '1' }); window.open('./static/workspace/index.html?' + cq.toString(), '_blank', 'noopener'); };
-        actions.append(launch, dl);
+        const start = make('button', 'primary', editable() ? '试做实验' : '开始实验');
+        start.dataset.launch = b.id;
+        start.disabled = labBusy;
+        start.onclick = e => { e.stopPropagation(); guard(() => launchWorkspace(b))(); };
+        actions.append(start);
         card.append(actions);
         body.append(card);
     }
@@ -490,6 +478,20 @@ function renderInspector() {
         label.append(select);
         panel.append(label);
     }
+    if (b.type === 'workspace') {
+        field(panel, '实验标题', b.title || '', v => b.title = v);
+        const label = make('label', '', '容器环境'), select = make('select');
+        for (const [val, name] of [['ros-noetic', 'ROS 1 Catkin'], ['px4-sitl', 'PX4 v1.17 SITL']]) {
+            const o = make('option', '', name);
+            o.value = val;
+            select.append(o);
+        }
+        select.value = b.profile || 'ros-noetic';
+        select.onchange = () => { b.profile = select.value; changed(); refreshSelected(); };
+        label.append(select);
+        panel.append(label);
+        field(panel, '初始文件', b.default_file || '', v => b.default_file = v);
+    }
     if (['experiment', 'planning', 'flight'].includes(b.type)) {
         const label = make('label', '', '实验环境'), select = make('select');
         select.setAttribute('aria-label', '实验环境');
@@ -720,6 +722,11 @@ else if (kind === 'interactive') {
     b.title = '四旋翼结构与运动机理';
     b.scene = 'quadrotor-hardware';
 }
+else if (kind === 'workspace') {
+    b.title = 'ROS 系统实验';
+    b.profile = 'ros-noetic';
+    b.default_file = 'airhust_ws/src/stage1_flight/CMakeLists.txt';
+}
 else if (kind === 'flight') {
     b.title = 'PX4 飞控实验';
     b.code = defaultFlightCode;
@@ -750,7 +757,7 @@ async function closeLab(allowBusy = false) {
     labBusy = true;
     try {
         lab.frame.contentWindow?.postMessage({ type: 'lesson.dispose' }, location.origin);
-        if (lab.info.role !== 'observe') {
+        if (!lab.workspace && lab.info.role !== 'observe') {
             const r = await fetch((lab.info.preview ? '/api/preview/labs/' : lab.flight ? '/api/flight/labs/' : '/api/sessions/') + lab.info.session_id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + lab.info.token } });
             if (!r.ok && r.status !== 404)
                 throw Error('实验回收尚未确认，请重试');
@@ -770,6 +777,33 @@ async function closeLab(allowBusy = false) {
     finally {
         labBusy = false;
         renderInspector();
+    }
+}
+async function launchWorkspace(b) {
+    if (labBusy)
+        throw Error('实验室正在启动');
+    labBusy = true;
+    try {
+        if (modified && editable())
+            await saveCourse();
+        await closeLab(true);
+        labBusy = true;
+        const prof = b.profile || 'ros-noetic';
+        const card = document.querySelector(`[data-experiment="${b.id}"]`);
+        card.querySelector('.experiment-actions').replaceChildren();
+        const q = new URLSearchParams({ embed: '1', profile: prof });
+        if (b.default_file)
+            q.set('file', b.default_file);
+        const frame = make('iframe', 'experiment-frame flight-frame');
+        frame.title = b.title || '实验';
+        frame.src = './static/workspace/index.html?' + q.toString();
+        activeLab = { blockId: b.id, frame, info: { session_id: 'static', token: '', kind: 'student', role: 'control' }, code: '', settings: undefined, workspace: true };
+        card.append(frame);
+        selectedBlock = '';
+        renderInspector();
+    }
+    finally {
+        labBusy = false;
     }
 }
 async function launchExperiment(b, kind) {
