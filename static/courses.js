@@ -3,7 +3,7 @@ let PARAMETERS, PARAMS_BY_ALGORITHM, DEFAULTS;
 const C = (id) => document.getElementById(id);
 const make = (tag, cls = '', text = '') => { const e = document.createElement(tag); e.className = cls; e.textContent = text; return e; };
 const uid = () => crypto.randomUUID().replaceAll('-', '').slice(0, 12);
-const labels = { markdown: '文字', image: '图片', video: '视频', formula: '公式', code: '示例代码', interactive: '三维交互', experiment: '实验', planning: '实验', flight: '实验' };
+const labels = { markdown: '文字', image: '图片', video: '视频', formula: '公式', code: '示例代码', interactive: '三维交互', workspace: '容器实训', experiment: '实验', planning: '实验', flight: '实验' };
 let interactiveCleanups = [];
 let environments = [];
 let environmentVersions = [];
@@ -229,6 +229,31 @@ function renderBlockBody(b, body) {
             if (typeof dispose === 'function')
                 interactiveCleanups.push(dispose);
         }).catch(e => { mount.textContent = '三维交互加载失败：' + String(e); });
+    }
+    else if (b.type === 'workspace') {
+        const card = make('div', 'experiment-card workspace-launch-card');
+        card.dataset.workspace = b.id;
+        const prof = b.profile || 'ros-noetic';
+        const meta = make('div', 'ws-card-badges');
+        meta.append(
+            make('span', 'ws-pill ws-pill-main', '🐳 真实 Linux 容器部署实训'),
+            make('span', 'ws-pill', prof === 'px4-sitl' ? 'Ubuntu 22.04 · PX4 v1.17 SITL · pxh>' : 'Ubuntu · ROS 1 Catkin · GDB · C++17'),
+            make('span', 'ws-pill', '只读根分区 + 256MB 内存盘零残留'),
+        );
+        card.append(meta, make('h3', '', b.title || '真实 Linux 容器实训工作区'));
+        if (b.summary)
+            card.append(make('p', 'ws-card-desc', b.summary));
+        const actions = make('div', 'experiment-actions');
+        const q = new URLSearchParams({ profile: prof });
+        if (b.default_file)
+            q.set('file', b.default_file);
+        const launch = make('button', 'primary', '🚀 打开容器工作台预览 ↗');
+        launch.onclick = e => { e.stopPropagation(); window.open('./static/workspace/index.html?' + q.toString(), '_blank', 'noopener'); };
+        const dl = make('button', '', '📦 导出本地 docker-compose.yml');
+        dl.onclick = e => { e.stopPropagation(); const cq = new URLSearchParams({ profile: prof, compose: '1' }); window.open('./static/workspace/index.html?' + cq.toString(), '_blank', 'noopener'); };
+        actions.append(launch, dl);
+        card.append(actions);
+        body.append(card);
     }
     else if (['flight', 'planning', 'experiment'].includes(b.type)) {
         const card = make('div', 'experiment-card');

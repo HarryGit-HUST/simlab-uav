@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SIM LAB · 真实 Linux 容器实训工作台</title>
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="./workspace.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../vendor/xterm/addon-fit.js"></script>
+  <script type="module" src="./workspace.mjs"></script>
+</head>
+<body>
+  <header class="ws-topbar">
+    <div class="ws-brand-group">
+      <a class="ws-brand" id="nav-home" href="/home">SIM LAB</a>
+      <span class="ws-divider">/</span>
+      <span class="ws-page-title">🐳 真实容器实训台</span>
+      <a class="ws-back-link" id="nav-courses" href="/courses?course=uav-zero-to-mission">← 返回十章课程</a>
+    </div>
+
+    <div class="ws-deploy-controls">
+      <label class="ws-ctrl-label" title="选择隔离容器镜像模板">
+        <span>镜像</span>
+        <select id="profile-select">
+          <option value="ros-noetic">Ubuntu + ROS 1 Catkin (C++17 / GDB)</option>
+          <option value="px4-sitl">Ubuntu 22.04 + PX4 v1.17 SITL (pxh&gt;)</option>
+        </select>
+      </label>
+      <label class="ws-ctrl-label" title="单容器 CPU 与内存配额硬上限">
+        <span>配额</span>
+        <select id="quota-select">
+          <option value="1.0|512">1.0 vCPU · 512 MiB</option>
+          <option value="1.5|1024" selected>1.5 vCPU · 1024 MiB</option>
+          <option value="2.0|1536">2.0 vCPU · 1536 MiB</option>
+        </select>
+      </label>
+      <button id="btn-deploy" class="ws-btn ws-btn-primary">🚀 部署真实容器</button>
+      <button id="btn-save-snap" class="ws-btn" disabled title="将源码打包保存至配额快照区">💾 保存快照</button>
+      <button id="btn-reset" class="ws-btn" disabled title="重置为初始实训工程代码">🔄 重置工程</button>
+      <button id="btn-grade" class="ws-btn ws-btn-accent" disabled title="在容器内部执行真实编译与闭环验收脚本">✅ 自动验收</button>
+      <button id="btn-destroy" class="ws-btn ws-btn-danger" disabled title="保存源码快照并彻底销毁容器（0 字节残留）">🗑️ 销毁容器</button>
+    </div>
+
+    <div class="ws-right-controls">
+      <button id="btn-compose" class="ws-btn" title="导出本地 docker-compose.yml 在个人电脑运行">📦 导出 Compose</button>
+      <button id="btn-space-mgr" class="ws-btn ws-btn-shield">
+        <span>🛡️ 远端空间管理</span>
+        <b id="space-badge-pill">读取中…</b>
+      </button>
+      <span id="user-pill" class="ws-user-pill">未登录</span>
+    </div>
+  </header>
+
+  <div id="ws-toast" class="ws-toast" role="status" hidden></div>
+
+  <div id="static-showcase-banner" class="ws-showcase-banner" hidden>
+    <div>
+      <strong>🌐 当前为 GitHub Pages 静态公开架构预览模式</strong>
+      <span>真实 Linux 容器需要后端 Docker 算力节点驱动。您可在此预览实训源码、三维数字孪生与空间治理架构，或直接点击右侧「📦 导出 Compose」在本地电脑一键拉起同款隔离容器！</span>
+    </div>
+  </div>
+
+  <main class="ws-grid">
+    <!-- Left: Container File Explorer -->
+    <aside class="ws-panel ws-explorer">
+      <div class="ws-panel-head">
+        <div>
+          <span class="ws-panel-title">容器文件系统</span>
+          <small id="explorer-host-tag">~/airhust_ws</small>
+        </div>
+        <div class="ws-head-actions">
+          <button id="btn-new-file" class="ws-icon-btn" disabled title="在容器内新建文件">＋</button>
+          <button id="btn-refresh-tree" class="ws-icon-btn" disabled title="刷新容器目录树">↻</button>
+        </div>
+      </div>
+      <div id="file-tree" class="ws-file-tree">
+        <div class="ws-tree-empty">点击上方「🚀 部署真实容器」挂载 `/home/airhust` 内存工作区</div>
+      </div>
+      <div class="ws-isolation-card">
+        <div class="ws-iso-title">🔒 容器强隔离与零垃圾机制</div>
+        <ul>
+          <li><code>--read-only</code> 只读系统根分区</li>
+          <li><code>256 MiB</code> RAM <code>tmpfs</code> 高速编译盘</li>
+          <li><code>--network none</code> 禁外网零端口冲突</li>
+          <li>销毁即释放 100% 磁盘与进程资源</li>
+        </ul>
+      </div>
+    </aside>
+
+    <!-- Center: Code Editor (Top) + Multi-Tab xterm.js PTY (Bottom) -->
+    <section class="ws-center">
+      <div class="ws-panel ws-editor-pane">
+        <div class="ws-panel-head">
+          <div class="ws-file-crumb">
+            <span id="editor-filepath">尚未打开容器文件</span>
+            <span id="editor-dirty" class="ws-dirty-dot" hidden title="有未保存修改">● 未保存</span>
+          </div>
+          <div class="ws-head-actions">
+            <button id="btn-guide-tip" class="ws-btn ws-btn-sm">💡 实训排错指引</button>
+            <button id="btn-save-file" class="ws-btn ws-btn-sm ws-btn-primary" disabled>保存至容器 (⌘/Ctrl+S)</button>
+          </div>
+        </div>
+        <div id="guide-drawer" class="ws-guide-drawer" hidden></div>
+        <div class="ws-editor-body">
+          <div id="predeploy-hero" class="ws-predeploy-hero">
+            <div class="ws-hero-badge">真实 Linux 内核 · 原生工具链 · 共享服务器安全配额</div>
+            <h2 id="hero-title">在浏览器里直接动手操作真实的 Ubuntu + ROS / PX4 容器</h2>
+            <p id="hero-desc">不再局限于前端脚本模拟：点击「🚀 部署真实容器」将在远端算力节点为您拉起专属隔离容器，提供真正的 <code>bash</code> 伪终端、<code>catkin_make</code>、<code>g++</code>、<code>gdb</code>、<code>rostopic</code>、<code>roslaunch</code> 与原生 <code>pxh&gt;</code> 飞控交互控制台。</p>
+            <div class="ws-hero-actions">
+              <button id="btn-hero-deploy" class="ws-btn ws-btn-primary ws-btn-lg">🚀 立即部署并连接 Bash 终端</button>
+              <button id="btn-hero-space" class="ws-btn ws-btn-lg">🛡️ 查看远端版本隔离与空间占用</button>
+            </div>
+            <div id="quick-login-bar" class="ws-quick-login" hidden>
+              <span>检测到您尚未登录，可一键体验测试身份：</span>
+              <button data-qrole="admin" class="ws-btn ws-btn-sm">以管理员登录 (含全量空间清理权限)</button>
+              <button data-qrole="teacher" class="ws-btn ws-btn-sm">以教师登录</button>
+              <button data-qrole="student" class="ws-btn ws-btn-sm">以学生登录</button>
+            </div>
+          </div>
+          <textarea id="code-editor" class="ws-code-textarea" spellcheck="false" hidden placeholder="在左侧选择容器内源码文件进行查看或编辑…"></textarea>
+        </div>
+      </div>
+
+      <div class="ws-panel ws-terminal-pane">
+        <div class="ws-term-header">
+          <div id="term-tabs" class="ws-term-tabs"></div>
+          <button id="btn-new-tab" class="ws-btn ws-btn-sm" disabled title="在同一容器内打开新的 Bash 终端标签（支持双终端联调）">＋ 新建终端</button>
+          <div class="ws-term-spacer"></div>
+          <button id="btn-ctrl-c" class="ws-btn ws-btn-sm" disabled title="向当前终端发送 SIGINT (Ctrl+C)">⏹ Ctrl+C</button>
+          <button id="btn-clear-term" class="ws-btn ws-btn-sm" disabled>清屏</button>
+        </div>
+        <div id="quick-cmds" class="ws-quick-cmds"></div>
+        <div id="term-mount-wrap" class="ws-term-mount-wrap">
+          <div id="term-placeholder" class="ws-term-placeholder">
+            <span>等待容器部署后建立 WebSocket PTY 伪终端连接…</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: 3D Digital Twin + Live ROS/MAVLink Graph + Auto-Grader -->
+    <aside class="ws-panel ws-twin">
+      <div class="ws-panel-head">
+        <span class="ws-panel-title">三维数字孪生与实时状态</span>
+        <span id="container-live-pill" class="ws-status-pill">未部署</span>
+      </div>
+
+      <div class="ws-cgroup-strip">
+        <div><small>CPU</small><strong id="stat-cpu">—</strong></div>
+        <div><small>内存</small><strong id="stat-mem">—</strong></div>
+        <div><small>进程数</small><strong id="stat-pids">—</strong></div>
+        <div><small>剩余配额时长</small><strong id="stat-ttl">—</strong></div>
+      </div>
+
+      <div id="twin-canvas-wrap" class="ws-twin-stage">
+        <div class="ws-twin-hud" id="twin-hud">
+          <span id="hud-mode">MODE: STANDBY</span>
+          <span id="hud-pos">Z: 0.00m · DIST: —</span>
+        </div>
+      </div>
+
+      <div class="ws-subpanel">
+        <div class="ws-subhead">
+          <span>📡 容器内活跃节点与话题</span>
+          <small id="graph-count">0 节点 · 0 话题</small>
+        </div>
+        <div id="ros-graph-box" class="ws-graph-box">
+          <span class="ws-muted">启动容器后自动轮询 `rosnode / rostopic` 或 MAVLink 心跳流</span>
+        </div>
+      </div>
+
+      <div class="ws-subpanel ws-grade-panel">
+        <div class="ws-subhead">
+          <span>🏆 容器内真实自动验收</span>
+          <strong id="grade-score-badge">待运行</strong>
+        </div>
+        <div id="grade-checks" class="ws-grade-checks">
+          <p class="ws-muted">完成代码修改后点击顶部「✅ 自动验收」，系统将在容器内部执行真实 `catkin_make` 与闭环飞行测试。</p>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Remote Space Governance & Version Isolation Modal -->
+  <dialog id="space-dialog" class="ws-dialog">
+    <div class="ws-dialog-head">
+      <div>
+        <h2>🛡️ 远端服务器版本隔离与空间管控中心</h2>
+        <p>统一纳管服务器上所有属于 SIM LAB 的目录、容器与镜像版本；严格过滤标签，绝不触碰同机他人项目。</p>
+      </div>
+      <button id="btn-close-space" class="ws-close-btn" aria-label="关闭">×</button>
+    </div>
+
+    <div id="space-shield-banner" class="ws-shield-banner">
+      正在读取远端服务器隔离状态…
+    </div>
+
+    <div class="ws-quota-cards">
+      <div class="ws-quota-card">
+        <div class="ws-quota-top">
+          <span>SIM LAB 远端总占用 (含 V1/V2 目录 + 全部镜像)</span>
+          <strong id="q-simlab-text">— / 5.0 GiB</strong>
+        </div>
+        <div class="ws-bar"><div id="q-simlab-bar" class="ws-bar-fill"></div></div>
+        <small id="q-host-free">宿主机剩余可用磁盘：读取中…</small>
+      </div>
+      <div class="ws-quota-card">
+        <div class="ws-quota-top">
+          <span>容器实训模块净增占用 (ws-* 镜像增量 + 学生快照)</span>
+          <strong id="q-ws-text">— / 2.5 GiB</strong>
+        </div>
+        <div class="ws-bar"><div id="q-ws-bar" class="ws-bar-fill ws-bar-cyan"></div></div>
+        <small id="q-snap-text">学生源码快照缓存：0.00 / 128.0 MiB</small>
+      </div>
+    </div>
+
+    <div class="ws-ops-actions-bar">
+      <button data-cleanup="reclaim-workspace-containers" class="ws-btn">♻️ 回收全部实训容器</button>
+      <button data-cleanup="reclaim-all-simlab-containers" class="ws-btn">🛑 回收全部 SIM LAB 容器</button>
+      <button data-cleanup="clear-snapshots" class="ws-btn">🗑️ 清空源码快照缓存</button>
+      <button data-cleanup="clean-legacy-images" class="ws-btn ws-btn-accent">🧹 清理旧版历史镜像 (lab1/lab2/toolchain)</button>
+      <button data-cleanup="clean-v1-caches" class="ws-btn ws-btn-accent">🧹 清理 V1 早期测试与构建缓存 (~1.5 GiB)</button>
+      <button data-cleanup="uninstall-workspace-images" class="ws-btn ws-btn-danger">🗑️ 卸载远端实训镜像</button>
+      <button data-cleanup="rebuild-workspace-images" class="ws-btn">🔨 重新构建实训镜像</button>
+      <button id="btn-refresh-inv" class="ws-btn">↻ 刷新盘点</button>
+    </div>
+
+    <div id="ops-feedback" class="ws-ops-feedback" hidden></div>
+
+    <div class="ws-inv-grid">
+      <section>
+        <h3>1. 活跃 SIM LAB 容器 (实时配额监控)</h3>
+        <div id="inv-containers" class="ws-inv-list"></div>
+      </section>
+      <section>
+        <h3>2. SIM LAB 专属目录与可清理缓存</h3>
+        <div id="inv-dirs" class="ws-inv-list"></div>
+      </section>
+    </div>
+
+    <section class="ws-inv-section">
+      <h3>3. SIM LAB Docker 镜像版本隔离清单 (`simlab/*`)</h3>
+      <div id="inv-images" class="ws-inv-table-wrap"></div>
+    </section>
+
+    <section class="ws-inv-section">
+      <h3>4. 服务器端命令行一键管理与零残留卸载 (`manage_simlab.sh`)</h3>
+      <pre class="ws-cli-box"># 查看所有 SIM LAB 进程、容器、镜像与目录占用
+~/simlab-v2-release/manage_simlab.sh status
+
+# 一键清理历史旧版镜像 (lab1/lab2/toolchain) 与 V1 测试构建缓存
+~/simlab-v2-release/manage_simlab.sh gc-legacy
+
+# 仅卸载本次新增的容器实训模块 (保留 Web 与原有飞控实验)
+~/simlab-v2-release/manage_simlab.sh purge-workspaces
+
+# 从共享服务器彻底停止并卸载 SIM LAB 全部服务、镜像与目录
+~/simlab-v2-release/manage_simlab.sh purge-all-simlab --yes</pre>
+    </section>
+  </dialog>
+
+  <!-- Docker Compose Export Modal -->
+  <dialog id="compose-dialog" class="ws-dialog ws-dialog-narrow">
+    <div class="ws-dialog-head">
+      <div>
+        <h2 id="compose-title">📦 导出本地 Docker Compose 实训包</h2>
+        <p>学生可在个人电脑（Docker Desktop / Ubuntu）一键运行同款只读根分区安全容器，不消耗远端算力。</p>
+      </div>
+      <button id="btn-close-compose" class="ws-close-btn" aria-label="关闭">×</button>
+    </div>
+    <pre id="compose-preview" class="ws-cli-box"></pre>
+    <div class="ws-dialog-foot">
+      <button id="btn-copy-compose" class="ws-btn">📋 复制配置</button>
+      <button id="btn-dl-compose" class="ws-btn ws-btn-primary">⬇️ 下载 docker-compose.yml</button>
+    </div>
+  </dialog>
+</body>
+</html>

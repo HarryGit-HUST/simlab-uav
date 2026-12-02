@@ -37,3 +37,11 @@ code,pre{font-family:ui-monospace,SFMono-Regular,Consolas,monospace}code{font-si
 .flight-frame{height:750px;width:100%;border:0;border-radius:16px;background:#fff}
 
 .top-actions #exit-lab{padding:8px 16px;min-height:40px;background:#ececef;border-radius:22px;font-size:13px;font-weight:500;white-space:nowrap}
+
+/* Container Workspace Launch Card inside Courses */
+.workspace-launch-card{background:linear-gradient(145deg,#f7faff 0%,#eef5ff 100%);border:1px solid #d5e4ff;border-radius:18px;padding:22px 24px;box-shadow:0 8px 24px rgba(15,61,145,.05)}
+.ws-card-badges{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.ws-pill{font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;background:#fff;color:#3b5275;border:1px solid #d6e3f8}
+.ws-pill-main{background:#0f62fe;color:#fff;border-color:#0f62fe}
+.workspace-launch-card h3{margin:4px 0 8px;font-size:17px;color:#0f172a}
+.ws-card-desc{margin:0 0 14px;font-size:13.5px;line-height:1.65;color:#334155}
