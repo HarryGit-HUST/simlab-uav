@@ -788,15 +788,16 @@ async function launchWorkspace(b) {
             await saveCourse();
         await closeLab(true);
         labBusy = true;
-        const prof = b.profile || 'ros-noetic';
+        const worldId = b.world || 'open-field';
+        const robotId = b.robot || 'x500';
         const card = document.querySelector(`[data-experiment="${b.id}"]`);
         card.querySelector('.experiment-actions').replaceChildren();
-        const q = new URLSearchParams({ embed: '1', profile: prof });
+        const q = new URLSearchParams({ embed: '1', world: worldId, robot: robotId, layout: 'code' });
         if (b.default_file)
             q.set('file', b.default_file);
         const frame = make('iframe', 'experiment-frame flight-frame');
         frame.title = b.title || '实验';
-        frame.src = './static/workspace/index.html?' + q.toString();
+        frame.src = './static/sim/workbench.html?' + q.toString();
         activeLab = { blockId: b.id, frame, info: { session_id: 'static', token: '', kind: 'student', role: 'control' }, code: '', settings: undefined, workspace: true };
         card.append(frame);
         selectedBlock = '';

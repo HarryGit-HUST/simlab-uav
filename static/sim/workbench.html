@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>SIM LAB · 仿真工作台</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230071e3'/><circle cx='16' cy='16' r='6' fill='none' stroke='white' stroke-width='2.5'/></svg>">
+  <link rel="stylesheet" href="../vendor/xterm/xterm.css">
+  <link rel="stylesheet" href="./workbench.css">
+  <script src="../vendor/xterm/xterm.js"></script>
+  <script src="../vendor/xterm/addon-fit.js"></script>
+  <script type="module" src="./workbench.mjs"></script>
+</head>
+<body data-layout="monitor">
+<header class="wb-bar">
+  <div class="wb-left">
+    <a id="back-sim" class="pill-link" href="/sim">← 仿真库</a>
+    <div class="wb-title-wrap">
+      <strong id="world-title">仿真工作台</strong>
+      <small id="env-status">待加载机器人</small>
+    </div>
+  </div>
+
+  <div class="layout-switch" role="tablist" aria-label="工作台视图">
+    <button type="button" data-layout-btn="monitor" class="active">场景与监控</button>
+    <button type="button" data-layout-btn="code">工程代码与终端</button>
+  </div>
+
+  <div class="wb-right">
+    <button id="export-compose" type="button">导出环境</button>
+    <button id="destroy-btn" type="button" hidden>回收容器</button>
+  </div>
+</header>
+
+<p id="error-bar" role="alert" hidden></p>
+
+<div id="wb-grid" class="wb-grid">
+  <!-- Code & File Tree Pane (visible in "code" layout mode) -->
+  <section id="code-pane" class="code-pane" aria-label="catkin_ws 工程代码">
+    <div class="code-head">
+      <strong id="active-file-label">catkin_ws 工程</strong>
+      <div class="code-head-btns">
+        <button id="new-file-btn" type="button" disabled>新建文件</button>
+        <button id="reset-ws-btn" type="button" disabled>恢复初始</button>
+        <button id="save-file-btn" class="primary" type="button" disabled>保存</button>
+      </div>
+    </div>
+    <div class="code-body">
+      <aside id="file-tree" class="file-tree" aria-label="工程目录树"></aside>
+      <div class="editor-wrap">
+        <textarea id="code-editor" spellcheck="false" aria-label="源码编辑器" disabled placeholder="加载机器人后自动挂载真实 catkin_ws 源码目录"></textarea>
+        <div class="quick-bar" id="quick-cmds"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vertical Resizer for code layout -->
+  <div id="col-resizer" class="col-resizer" aria-hidden="true"></div>
+
+  <!-- Main 3D Simulation Stage (always visible: 70% in monitor mode, 55% in code mode) -->
+  <section class="stage-pane">
+    <div id="stage" aria-label="三维物理仿真视窗">
+      <div id="hud-left" class="hud-pill">待加载机器人 · 空场地预览</div>
+      <div class="cam-modes" role="group" aria-label="视角">
+        <button type="button" data-cam="orbit" class="active">自由</button>
+        <button type="button" data-cam="top">俯视</button>
+        <button type="button" data-cam="follow">跟随</button>
+        <button type="button" id="clear-trail">清轨迹</button>
+      </div>
+      <div id="hud-bottom" class="hud-strip" hidden>
+        <span>ENU <b id="hud-pos">0.00, 0.00, 0.00</b> m</span>
+        <span>速度 <b id="hud-vel">0.00</b> m/s</span>
+        <span>模式 <b id="hud-mode">—</b></span>
+        <span>时间 <b id="hud-time">0.0</b> s</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- MuJoCo-style Collapsible Accordion Sidebar (visible in "monitor" layout mode) -->
+  <aside id="side-panel" class="side-panel" aria-label="加载、健康监控与手动控制">
+    <!-- Section 1: Robot Load & World Selection -->
+    <details id="sec-load" class="acc" open>
+      <summary>环境与机器人加载</summary>
+      <div class="acc-body">
+        <label class="field">仿真场地
+          <select id="world-select"></select>
+        </label>
+        <label class="field">加载机型
+          <select id="robot-select"></select>
+        </label>
+        <div class="spawn-row">
+          <label class="field">初始 X (m)<input id="spawn-x" type="number" step="0.5" value="0"></label>
+          <label class="field">初始 Y (m)<input id="spawn-y" type="number" step="0.5" value="0"></label>
+        </div>
+        <div class="btn-row">
+          <button id="load-robot-btn" class="primary full" type="button">加载机器人</button>
+        </div>
+        <p id="load-hint" class="muted-note">选择机型并点击「加载机器人」，启动真实 PX4 + ROS 1 容器环境。</p>
+      </div>
+    </details>
+
+    <!-- Section 2: Health, Sensors & TF Tree -->
+    <details id="sec-health" class="acc" open>
+      <summary>健康与传感器监控</summary>
+      <div class="acc-body">
+        <div class="sub-tabs" role="tablist">
+          <button type="button" data-htab="health" class="active">健康</button>
+          <button type="button" data-htab="sensors">传感器</button>
+          <button type="button" data-htab="tf">TF 树</button>
+          <button type="button" data-htab="topics">话题</button>
+        </div>
+
+        <div id="htab-health" class="htab-panel">
+          <div class="health-grid">
+            <div class="h-item"><span>飞控连接</span><b id="h-conn">未连接</b></div>
+            <div class="h-item"><span>EKF2 估计</span><b id="h-ekf">—</b></div>
+            <div class="h-item"><span>心跳频率</span><b id="h-hb">0.0 Hz</b></div>
+            <div class="h-item"><span>解锁状态</span><b id="h-arm">未解锁</b></div>
+            <div class="h-item"><span>飞行模式</span><b id="h-mode">—</b></div>
+            <div class="h-item"><span>电池电压</span><b id="h-batt">—</b></div>
+          </div>
+          <div class="sub-label">四电机输出（M1 – M4）</div>
+          <div id="motor-bars" class="motor-bars">
+            <div class="m-bar"><span>M1</span><div class="track"><i style="width:0%"></i></div><small>0%</small></div>
+            <div class="m-bar"><span>M2</span><div class="track"><i style="width:0%"></i></div><small>0%</small></div>
+            <div class="m-bar"><span>M3</span><div class="track"><i style="width:0%"></i></div><small>0%</small></div>
+            <div class="m-bar"><span>M4</span><div class="track"><i style="width:0%"></i></div><small>0%</small></div>
+          </div>
+        </div>
+
+        <div id="htab-sensors" class="htab-panel" hidden>
+          <div class="sensor-head">
+            <span>/mavros/imu/data</span>
+            <div class="mini-seg">
+              <button type="button" data-imu="accel" class="active">加速度</button>
+              <button type="button" data-imu="gyro">角速度</button>
+            </div>
+          </div>
+          <canvas id="imu-canvas" width="320" height="92" aria-label="IMU 实时波形"></canvas>
+          <div id="imu-readout" class="mono-readout">ax=0.00  ay=0.00  az=9.81 m/s²</div>
+
+          <div id="lidar-panel" class="sensor-block" hidden>
+            <div class="sensor-head">
+              <span id="lidar-topic-label">激光雷达扫描</span>
+              <b id="lidar-min-dist">最近 — m</b>
+            </div>
+            <canvas id="lidar-canvas" width="320" height="128" aria-label="激光雷达二维俯视回波"></canvas>
+          </div>
+
+          <div id="camera-panel" class="sensor-block" hidden>
+            <div class="sensor-head">
+              <span id="cam-topic-label">机载相机视角</span>
+              <small id="cam-target-readout">视场内无目标</small>
+            </div>
+            <canvas id="cam-pip-canvas" width="320" height="150" aria-label="机载第一视角画面"></canvas>
+          </div>
+        </div>
+
+        <div id="htab-tf" class="htab-panel" hidden>
+          <div class="tf-toolbar">
+            <span>勾选在 3D 场景中显示坐标轴</span>
+            <button id="tf-toggle-all" type="button">全显</button>
+          </div>
+          <div id="tf-tree" class="tf-tree"></div>
+          <pre id="tf-detail" class="mono-box">选择任意坐标系节点查看实时变换参数</pre>
+        </div>
+
+        <div id="htab-topics" class="htab-panel" hidden>
+          <div id="ros-nodes" class="mono-readout">节点：等待容器启动</div>
+          <div id="ros-topics" class="topic-table"></div>
+        </div>
+      </div>
+    </details>
+
+    <!-- Section 3: Basic QGC / RC Manual Panel -->
+    <details id="sec-manual" class="acc">
+      <summary>手动飞控面板（QGC / 遥控器）</summary>
+      <div class="acc-body">
+        <div class="btn-row">
+          <button type="button" data-manual="arm" disabled>解锁</button>
+          <button type="button" data-manual="disarm" disabled>上锁</button>
+          <button type="button" data-manual="takeoff" class="primary" disabled>起飞 2m</button>
+          <button type="button" data-manual="hold" disabled>悬停</button>
+          <button type="button" data-manual="land" disabled>降落</button>
+        </div>
+        <div class="sub-label">指点飞行目标（ROS ENU 坐标系）</div>
+        <div class="wp-row">
+          <label>X<input id="wp-x" type="number" step="0.5" value="2.0"></label>
+          <label>Y<input id="wp-y" type="number" step="0.5" value="0.0"></label>
+          <label>Z<input id="wp-z" type="number" step="0.5" value="2.0" min="0.5" max="5"></label>
+          <button id="wp-go-btn" type="button" disabled>飞往</button>
+        </div>
+      </div>
+    </details>
+  </aside>
+
+  <!-- Full-width Light xterm.js Container Terminal (visible in "code" layout mode) -->
+  <section id="term-pane" class="term-pane" aria-label="原生 ROS 1 / PX4 容器终端">
+    <div class="term-head">
+      <div class="term-left">
+        <strong>容器终端</strong>
+        <div id="term-tabs" class="term-tabs"></div>
+      </div>
+      <div class="term-tools">
+        <button id="new-tab-btn" type="button" disabled>新建终端</button>
+        <button id="ctrl-c-btn" type="button" disabled>中断 Ctrl+C</button>
+        <button id="clear-term-btn" type="button" disabled>清屏</button>
+      </div>
+    </div>
+    <div id="term-mount-wrap">
+      <div id="term-placeholder">请先在「场景与监控」或点击上方按钮加载机器人，连接真实 Ubuntu + ROS 1 + PX4 容器终端</div>
+    </div>
+  </section>
+</div>
+
+<dialog id="compose-dialog">
+  <button type="button" class="close" id="close-compose" aria-label="关闭">×</button>
+  <h2>导出本地容器环境</h2>
+  <pre id="compose-preview"></pre>
+  <div class="btn-row">
+    <button id="copy-compose" type="button">复制配置</button>
+    <button id="dl-compose" class="primary" type="button">下载 docker-compose.yml</button>
+  </div>
+</dialog>
+</body>
+</html>
