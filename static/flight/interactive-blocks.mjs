@@ -42,6 +42,7 @@ import {
   mountUr5KinematicsTf,
   mountUr5CameraCalibration,
   mountUr5HandEyeTf,
+  mountUr5MoveitPlanning,
   mountUr5VisualGrasp,
 } from './interactive-ur5.mjs';
 
@@ -863,6 +864,7 @@ export function mountInteractiveBlock(container, sceneKey) {
   if (sceneKey === 'ur5-kinematics-tf') return mountUr5KinematicsTf(container);
   if (sceneKey === 'ur5-camera-calibration') return mountUr5CameraCalibration(container);
   if (sceneKey === 'ur5-handeye-tf') return mountUr5HandEyeTf(container);
+  if (sceneKey === 'ur5-moveit-planning') return mountUr5MoveitPlanning(container);
   if (sceneKey === 'ur5-visual-grasp') return mountUr5VisualGrasp(container);
   container.textContent = '未知交互模型：' + sceneKey;
   return () => {};

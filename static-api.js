@@ -5,7 +5,7 @@
 (function () {
   const BASE = new URL('./', document.currentScript?.src || location.href).href;
   window.__SIMLAB_BASE__ = BASE;
-  const STORE_KEY = 'simlab.pages.v2.state.12';
+  const STORE_KEY = 'simlab.pages.v2.state.13';
   const USER_KEY = 'simlab.pages.v2.user.1';
 
   const origFetch = window.fetch.bind(window);

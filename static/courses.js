@@ -469,9 +469,10 @@ function renderInspector() {
             ['uav-fsm-flow', 'mission_num 状态机控制流与异常推演'],
             ['uav-arena-inspector', '综合任务场地三维蓝图与三文件架构映射'],
             ['ur5-kinematics-tf', 'UR5 六轴正运动学与 TF 连杆浏览器'],
-            ['ur5-camera-calibration', '相机内参矩阵 K 与畸变矫正对比实验室'],
-            ['ur5-handeye-tf', 'TF2 坐标树与手眼标定三维实验室'],
-            ['ur5-visual-grasp', 'UR5 眼在手上视觉目标抓取仿真台'],
+            ['ur5-camera-calibration', '相机内参光学建模与畸变拆分实验室'],
+            ['ur5-handeye-tf', 'TF2 坐标树与 AX=XB 手眼标定实验室'],
+            ['ur5-moveit-planning', 'ArUco 位姿解算与 MoveIt2 笛卡尔规划实验室'],
+            ['ur5-visual-grasp', 'UR5 多目标视觉分拣与参数诊断实验台'],
         ]) {
             const o = make('option', '', name);
             o.value = val;
