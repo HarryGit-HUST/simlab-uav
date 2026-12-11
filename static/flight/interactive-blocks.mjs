@@ -38,6 +38,12 @@ import {
   mountPowerSignalFlow,
   mountSitlLoop,
 } from './interactive-diagrams.mjs';
+import {
+  mountUr5KinematicsTf,
+  mountUr5CameraCalibration,
+  mountUr5HandEyeTf,
+  mountUr5VisualGrasp,
+} from './interactive-ur5.mjs';
 
 const el = (tag, cls = '', text = '') => {
   const node = document.createElement(tag);
@@ -854,6 +860,10 @@ export function mountInteractiveBlock(container, sceneKey) {
   if (sceneKey === 'airhust-stage5-arena') return mountStage5Arena(container);
   if (sceneKey === 'uav-fsm-flow') return mountFsmFlow(container);
   if (sceneKey === 'uav-arena-inspector') return mountArenaInspector(container);
+  if (sceneKey === 'ur5-kinematics-tf') return mountUr5KinematicsTf(container);
+  if (sceneKey === 'ur5-camera-calibration') return mountUr5CameraCalibration(container);
+  if (sceneKey === 'ur5-handeye-tf') return mountUr5HandEyeTf(container);
+  if (sceneKey === 'ur5-visual-grasp') return mountUr5VisualGrasp(container);
   container.textContent = '未知交互模型：' + sceneKey;
   return () => {};
 }

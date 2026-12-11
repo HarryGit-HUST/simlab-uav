@@ -468,6 +468,10 @@ function renderInspector() {
             ['airhust-stage5-arena', '第五关 17x8m 多模态融合赛场三维全景沙盘'],
             ['uav-fsm-flow', 'mission_num 状态机控制流与异常推演'],
             ['uav-arena-inspector', '综合任务场地三维蓝图与三文件架构映射'],
+            ['ur5-kinematics-tf', 'UR5 六轴正运动学与 TF 连杆浏览器'],
+            ['ur5-camera-calibration', '相机内参矩阵 K 与畸变矫正对比实验室'],
+            ['ur5-handeye-tf', 'TF2 坐标树与手眼标定三维实验室'],
+            ['ur5-visual-grasp', 'UR5 眼在手上视觉目标抓取仿真台'],
         ]) {
             const o = make('option', '', name);
             o.value = val;

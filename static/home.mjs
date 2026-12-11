@@ -23,7 +23,7 @@ async function dashboard(initial){
  const teacher=user?.role==='teacher';
  const b=initial||await api(user?'/api/classroom':'/api/courses');
  let courses=[...(Array.isArray(b)?b:b.courses)];
- const rank=c=>c.id==='uav-zero-to-mission'?3:c.id.startsWith('px4')?2:1;
+ const rank=c=>c.id==='uav-zero-to-mission'?4:c.id==='ur5-visual-grasp'?3:c.id.startsWith('px4')?2:1;
  courses.sort((a,b)=>rank(b)-rank(a));
  let membership={}, favorites=[];
  if(v2&&user?.role==='student'){const mine=await api('/api/v2/my-courses');membership=mine.memberships;favorites=mine.favorites;
